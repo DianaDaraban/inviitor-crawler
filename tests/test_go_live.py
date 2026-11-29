@@ -150,3 +150,16 @@ def test_company_failure_skips_the_firm_but_not_the_run(tmp_path):
 
     _, sent, r = _co_run(tmp_path, lambda c: False, REC, boom)
     assert sent == [] and r["firms_skipped"] == 1 and r["companies_created"] == 0
+
+
+def test_a_url_shared_by_several_firms_goes_to_one_firm_only(tmp_path):
+    rows = [_raw(cif="1", company="ALPHA SRL", url="https://acme.ro/jobs/1"),
+            _raw(cif="2", company="ACME SRL", url="https://acme.ro/jobs/1"),
+            _raw(cif="2", company="ACME SRL", url="https://acme.ro/jobs/2"),
+            _raw(cif="3", company="OTHER SRL", url="https://x.ro/a"), _raw(cif="4", company="OTHER2 SRL", url="https://x.ro/a")]
+    st = _write(tmp_path, rows)
+    by = publish.load_jobs(st / "out" / "jobs.jsonl")
+    urls = {c: sorted(j["url"] for j in js) for c, js in by.items()}
+    assert urls["00000002"] == ["https://acme.ro/jobs/1", "https://acme.ro/jobs/2"]   # name matches the host
+    assert "00000001" not in urls                                                       # lost its only (shared) job
+    assert urls["00000003"] == ["https://x.ro/a"] and "00000004" not in urls            # no name match: lowest CIF

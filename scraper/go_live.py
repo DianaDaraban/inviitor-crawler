@@ -107,6 +107,31 @@ def clean_job(raw: dict) -> dict | None:
     return job
 
 
+_LEGAL = {"srl", "sa", "sc", "s.r.l.", "s.a.", "snc", "scs", "pfa", "ra", "impex", "group", "grup", "romania", "international"}
+
+
+def _name_score(company: str, url: str) -> int:
+    """How well the firm name appears in the URL host (the firm that owns the site)."""
+    host = model._fold(urlparse(url).netloc).replace("-", "").replace(".", "")
+    words = [w for w in re.split(r"[^a-z0-9]+", model._fold(company)) if len(w) >= 4 and w not in _LEGAL]
+    return sum(len(w) for w in words if w in host)
+
+
+def _owners(by_cif: dict[str, dict[str, dict]]) -> dict[str, str]:
+    """One job URL is one job in peViitor (the URL is the unique key): when several firms of one group share a site,
+    the URL goes to the firm whose name best matches the host, else to the lowest CIF."""
+    holders: dict[str, list[str]] = {}
+    for cif, d in by_cif.items():
+        for url in d:
+            holders.setdefault(url, []).append(cif)
+    owners = {}
+    for url, cifs in holders.items():
+        cifs.sort()
+        company = {c: by_cif[c][url]["company"] for c in cifs}
+        owners[url] = max(cifs, key=lambda c: (_name_score(company[c], url), -int(c)))
+    return owners
+
+
 def load_jobs(path: Path) -> dict[str, list[dict]]:
     """Cleaned jobs grouped by CIF, one per URL."""
     by_cif: dict[str, dict[str, dict]] = {}
@@ -121,8 +146,16 @@ def load_jobs(path: Path) -> dict[str, list[dict]]:
             dropped += 1
             continue
         by_cif.setdefault(job["cif"], {}).setdefault(job["url"], job)
-    log.info("jobs cleaned: %d firms, %d dropped as invalid", len(by_cif), dropped)
-    return {cif: list(d.values()) for cif, d in by_cif.items()}
+    owners = _owners(by_cif)
+    moved = 0
+    out: dict[str, list[dict]] = {}
+    for cif, d in by_cif.items():
+        mine = [j for u, j in d.items() if owners[u] == cif]
+        moved += len(d) - len(mine)
+        if mine:
+            out[cif] = mine
+    log.info("jobs cleaned: %d firms, %d dropped as invalid, %d duplicate URLs left with one firm", len(out), dropped, moved)
+    return out
 
 
 def blocked_cifs() -> dict[str, str]:
