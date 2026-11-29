@@ -29,3 +29,5 @@ konig.zip
 *.db
 
 !scraper/reconcile.py
+
+site/data/

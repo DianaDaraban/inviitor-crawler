@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>König — joburi și firme din România</title>
+<meta name="description" content="König verifică firmele active din România, le găsește site-ul și anunțurile de angajare. Caută și filtrează joburi și firme, gratuit.">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#14181f;--mut:#5d6675;--line:#e2e6ec;--acc:#1f5eff;--acc2:#e8efff;--ok:#0b7a43;--okbg:#e3f6ec;--warn:#8a5a00;--warnbg:#fff3d6}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#171b23;--ink:#e8ebf0;--mut:#98a2b3;--line:#262c38;--acc:#6b95ff;--acc2:#1b2740;--ok:#59d08f;--okbg:#12281d;--warn:#f0b955;--warnbg:#2c2210}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--acc)}
+header{background:var(--card);border-bottom:1px solid var(--line)}
+.wrap{max-width:1100px;margin:0 auto;padding:0 16px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 0}
+.brand{font-weight:800;font-size:22px;letter-spacing:-.3px}.brand small{font-weight:500;color:var(--mut);font-size:14px;margin-left:8px}
+nav{display:flex;gap:4px}
+nav button{border:0;background:none;color:var(--mut);font:inherit;font-weight:600;padding:8px 14px;border-radius:8px;cursor:pointer}
+nav button[aria-selected=true]{background:var(--acc2);color:var(--acc)}
+.stats{display:flex;gap:10px;flex-wrap:wrap;padding:0 0 14px}
+.stat{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 12px;font-size:14px;color:var(--mut)}
+.stat b{color:var(--ink);font-size:16px}
+main{padding:18px 0 40px}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.filters label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut);font-weight:600}
+input[type=search],input[type=text],select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.chk{flex-direction:row!important;align-items:center;gap:8px!important;font-size:14px!important;color:var(--ink)!important;padding-top:22px}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 2px 10px;color:var(--mut);font-size:14px}
+.btn{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 12px;border-radius:8px;cursor:pointer;text-decoration:none;display:inline-block}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn:hover{filter:brightness(.97)}
+.list{display:grid;gap:10px}
+.job{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:6px}
+.job h3{margin:0;font-size:17px;line-height:1.3}
+.job .co{color:var(--mut);font-size:14px}.job .co a{color:var(--ink);font-weight:600;text-decoration:none}.job .co a:hover{text-decoration:underline}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:12px;padding:2px 8px;border-radius:999px;background:var(--acc2);color:var(--acc);font-weight:600}
+.chip.g{background:var(--okbg);color:var(--ok)}.chip.n{background:var(--bg);color:var(--mut);border:1px solid var(--line)}
+.job .row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.tbl{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:auto}
+table{border-collapse:collapse;width:100%;min-width:640px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);font-size:14px}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.4px;color:var(--mut);background:var(--bg)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+tr:last-child td{border-bottom:0}
+.empty{background:var(--card);border:1px dashed var(--line);border-radius:12px;padding:28px;text-align:center;color:var(--mut)}
+.more{display:block;margin:14px auto 0}
+.about{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 22px 18px}
+.about h2{margin:18px 0 6px;font-size:18px}.about .mut{color:var(--mut);font-size:14px}
+footer{border-top:1px solid var(--line);color:var(--mut);font-size:13px;padding:16px 0 28px}
+@media(max-width:600px){.brand small{display:none}}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <div class="top">
+   <div class="brand">König<small>joburi și firme din România</small></div>
+   <nav role="tablist" aria-label="Secțiuni">
+    <button role="tab" id="t-joburi" aria-selected="true" data-tab="joburi">Joburi</button>
+    <button role="tab" id="t-firme" aria-selected="false" data-tab="firme">Firme</button>
+    <button role="tab" id="t-despre" aria-selected="false" data-tab="despre">Despre</button>
+   </nav>
+  </div>
+  <div class="stats" id="stats" aria-live="polite"></div>
+ </div>
+</header>
+<main class="wrap">
+ <section id="joburi">
+  <div class="filters">
+   <label>Caută<input type="search" id="j-q" placeholder="titlu sau firmă, ex. șofer, contabil"></label>
+   <label>Județ<select id="j-judet"><option value="">Toate</option></select></label>
+   <label>Localitate<input type="text" id="j-loc" list="locs" placeholder="ex. Cluj-Napoca"><datalist id="locs"></datalist></label>
+   <label>Mod de lucru<select id="j-wm"><option value="">Oricare</option><option value="remote">Remote</option><option value="hybrid">Hibrid</option><option value="on-site">La birou / pe teren</option></select></label>
+   <label>Sortare<select id="j-sort"><option value="new">Cele mai noi</option><option value="titlu">Titlu A–Z</option><option value="firma">Firmă A–Z</option></select></label>
+   <label class="chk"><input type="checkbox" id="j-exact"> doar cu localitate exactă</label>
+  </div>
+  <div class="bar"><span id="j-count"></span><span><button class="btn" id="j-reset">Resetează</button> <button class="btn" id="j-csv">Descarcă CSV</button></span></div>
+  <div class="list" id="j-list"></div>
+  <button class="btn more" id="j-more" hidden>Arată mai multe</button>
+ </section>
+
+ <section id="firme" hidden>
+  <div class="filters">
+   <label>Caută firma<input type="search" id="f-q" placeholder="nume firmă sau CIF"></label>
+   <label>Județ<select id="f-judet"><option value="">Toate</option></select></label>
+   <label>Angajați<select id="f-ang"><option value="">Oricâți</option><option value="1-9">1–9</option><option value="10-49">10–49</option><option value="50-249">50–249</option><option value="250-999999">250+</option></select></label>
+   <label>Sortare<select id="f-sort"><option value="ang">Cei mai mulți angajați</option><option value="cifra">Cifră de afaceri</option><option value="joburi">Cele mai multe joburi</option><option value="nume">Nume A–Z</option></select></label>
+   <label class="chk"><input type="checkbox" id="f-jobs"> doar firme cu joburi găsite</label>
+  </div>
+  <div class="bar"><span id="f-count"></span><span><button class="btn" id="f-reset">Resetează</button> <button class="btn" id="f-csv">Descarcă CSV</button></span></div>
+  <div class="tbl"><table><thead><tr><th>Firmă</th><th>Județ</th><th class="num">Angajați</th><th class="num">Cifră de afaceri</th><th>Site</th><th class="num">Joburi</th></tr></thead><tbody id="f-body"></tbody></table></div>
+  <button class="btn more" id="f-more" hidden>Arată mai multe</button>
+ </section>
+
+ <section id="despre" hidden>
+  <div class="about">
+   <h2>Ce este König</h2>
+   <p>König este un proiect de voluntariat pentru <a href="https://peviitor.ro" rel="noopener">peViitor.ro</a>, motorul gratuit și open-source de căutare a joburilor din România. König ia firmele active din România, verificate la ANAF, găsește site-ul fiecăreia și caută pe site anunțurile de angajare (plus cele din bursa ANOFM). Joburile găsite sunt trimise în peViitor, împreună cu o pagină de firmă, ca din firmă să ajungi direct la joburile ei.</p>
+   <h2>Cum folosești pagina</h2>
+   <ul><li><b>Joburi</b>: caută după titlu sau firmă, filtrează după județ, localitate și mod de lucru. „Vezi anunțul” te duce pe site-ul firmei.</li>
+   <li><b>Firme</b>: toate firmele active cu site găsit. Poți filtra după județ și număr de angajați și vezi site-ul fiecăreia. Cele cu joburi găsite au un număr pe care poți apăsa.</li>
+   <li>Pe orice listă poți descărca rezultatele filtrate ca CSV.</li></ul>
+   <h2>De ținut minte</h2>
+   <ul><li>Anunțurile sunt luate automat; dacă un link nu mai merge, anunțul a fost retras de firmă.</li>
+   <li>Un anunț apare o singură dată, la firma al cărei site îl publică. Grupurile de firme cu același site pot arăta joburile la o singură firmă din grup.</li>
+   <li>Datele despre firme (angajați, cifră de afaceri, județ) vin de la ANAF; König nu publică date personale.</li>
+   <li class="mut"><span id="chk"></span> de firme au fost verificate la ANAF, dar aici apar doar cele cu site găsit.</li></ul>
+   <h2>Legături</h2>
+   <p><a href="https://peviitor.ro" rel="noopener">peViitor.ro</a> · <a href="https://github.com/peviitor-scrapers/Konig" rel="noopener">codul König</a> · <a href="https://peviitor-scrapers.github.io/peviitor-evidenta/" rel="noopener">evidența scraperelor</a></p>
+  </div>
+ </section>
+</main>
+<footer><div class="wrap">Date actualizate: <span id="gen">—</span> · Localități: GeoNames (CC BY 4.0) · Un proiect de voluntariat, fără garanții; verifică anunțul pe site-ul firmei.</div></footer>
+
+<script>
+"use strict";
+var $ = function (id) { return document.getElementById(id); };
+var S = { jobs: [], firms: [], meta: {}, jobsShown: 30, firmsShown: 50, fJobs: [], fFirms: [] };
+var PAGE_J = 30, PAGE_F = 50;
+
+function norm(s) { return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); }
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+function safeUrl(u) { try { var x = new URL(u); return (x.protocol === "http:" || x.protocol === "https:") ? x.href : ""; } catch (e) { return ""; } }
+function fmt(n) { return n == null || n === "" ? "—" : Number(n).toLocaleString("ro-RO"); }
+function money(n) { if (n == null) return "—"; if (n >= 1e9) return (n / 1e9).toFixed(1).replace(".", ",") + " mld. lei"; if (n >= 1e6) return (n / 1e6).toFixed(1).replace(".", ",") + " mil. lei"; return fmt(n) + " lei"; }
+function host(u) { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return ""; } }
+function fetchJson(p) { return fetch(p, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error(p + " " + r.status); return r.json(); }); }
+
+/* ---------- state in the URL (#tab?param=...) ---------- */
+var FIELDS = { joburi: { q: "j-q", judet: "j-judet", loc: "j-loc", wm: "j-wm", sort: "j-sort", exact: "j-exact" }, firme: { q: "f-q", judet: "f-judet", ang: "f-ang", sort: "f-sort", jobs: "f-jobs" } };
+var cifFilter = "";
+var currentTab = "joburi";
+function readHash() {
+  var h = location.hash.replace(/^#/, ""), parts = h.split("?"), tab = parts[0] || "joburi";
+  if (!FIELDS[tab] && tab !== "despre") tab = "joburi";
+  var p = new URLSearchParams(parts[1] || "");
+  if (FIELDS[tab]) Object.keys(FIELDS[tab]).forEach(function (k) {
+    var el = $(FIELDS[tab][k]), v = p.get(k);
+    if (v == null) return;
+    if (el.type === "checkbox") el.checked = v === "1"; else el.value = v;
+  });
+  if (tab === "joburi") cifFilter = p.get("cif") || "";
+  return tab;
+}
+function writeHash(tab) {
+  var p = new URLSearchParams();
+  if (FIELDS[tab]) Object.keys(FIELDS[tab]).forEach(function (k) {
+    var el = $(FIELDS[tab][k]), v = el.type === "checkbox" ? (el.checked ? "1" : "") : el.value;
+    if (v) p.set(k, v);
+  });
+  if (tab === "joburi" && cifFilter) p.set("cif", cifFilter);
+  var s = p.toString();
+  history.replaceState(null, "", "#" + tab + (s ? "?" + s : ""));
+}
+function showTab(tab) {
+  currentTab = tab;
+  ["joburi", "firme", "despre"].forEach(function (t) { $(t).hidden = t !== tab; $("t-" + t).setAttribute("aria-selected", t === tab ? "true" : "false"); });
+  if (tab === "joburi") renderJobs(true); else if (tab === "firme") renderFirms(true);
+  writeHash(tab);
+}
+
+/* ---------- jobs ---------- */
+var J = { TITLU: 0, FIRMA: 1, CIF: 2, LOC: 3, URL: 4, WM: 5, DATA: 6, JUDET: 7 };
+function filterJobs() {
+  var q = norm($("j-q").value).trim(), judet = $("j-judet").value, loc = norm($("j-loc").value).trim(), wm = $("j-wm").value, exact = $("j-exact").checked, sort = $("j-sort").value;
+  var out = S.jobs.filter(function (r) {
+    if (cifFilter && r[J.CIF] !== cifFilter) return false;
+    if (judet && r[J.JUDET] !== judet) return false;
+    if (wm && r[J.WM] !== wm) return false;
+    if (exact && r[J.LOC].every(function (l) { return norm(l) === "romania"; })) return false;
+    if (loc && !r[J.LOC].some(function (l) { return norm(l).indexOf(loc) !== -1; })) return false;
+    if (q && (norm(r[J.TITLU]) + " " + norm(r[J.FIRMA])).indexOf(q) === -1) return false;
+    return true;
+  });
+  var cmp = { new: function (a, b) { return a[J.DATA] < b[J.DATA] ? 1 : a[J.DATA] > b[J.DATA] ? -1 : 0; },
+    titlu: function (a, b) { return norm(a[J.TITLU]).localeCompare(norm(b[J.TITLU]), "ro"); },
+    firma: function (a, b) { return norm(a[J.FIRMA]).localeCompare(norm(b[J.FIRMA]), "ro"); } }[sort];
+  return out.sort(cmp);
+}
+function jobCard(r) {
+  var url = safeUrl(r[J.URL]);
+  var locs = r[J.LOC].map(function (l) { return '<span class="chip">' + esc(l) + "</span>"; }).join("");
+  var wm = r[J.WM] ? '<span class="chip g">' + esc({ remote: "Remote", hybrid: "Hibrid", "on-site": "La birou / pe teren" }[r[J.WM]] || r[J.WM]) + "</span>" : "";
+  var jd = r[J.JUDET] ? '<span class="chip n">' + esc(r[J.JUDET]) + "</span>" : "";
+  var dat = r[J.DATA] ? '<span class="chip n">găsit ' + esc(r[J.DATA]) + "</span>" : "";
+  return '<article class="job"><h3>' + esc(r[J.TITLU]) + '</h3><div class="co"><a href="#joburi?cif=' + encodeURIComponent(r[J.CIF]) + '" data-cif="' + esc(r[J.CIF]) + '">' + esc(r[J.FIRMA]) + "</a> · " + esc(host(r[J.URL])) + "</div>" +
+    '<div class="chips">' + locs + wm + jd + dat + '</div><div class="row"><span></span>' +
+    (url ? '<a class="btn pri" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer nofollow">Vezi anunțul ↗</a>' : "") + "</div></article>";
+}
+function renderJobs(reset) {
+  if (reset) S.jobsShown = PAGE_J;
+  S.fJobs = filterJobs();
+  var f = S.fJobs, shown = f.slice(0, S.jobsShown);
+  var note = "";
+  if (cifFilter) {
+    var one = S.jobs.find(function (r) { return r[J.CIF] === cifFilter; });
+    note = ' · doar firma <b>' + esc(one ? one[J.FIRMA] : cifFilter) + '</b> <button class="btn" id="clr">× toate firmele</button>';
+  }
+  $("j-count").innerHTML = "<b>" + fmt(f.length) + "</b> joburi" + note;
+  $("j-list").innerHTML = shown.length ? shown.map(jobCard).join("") : '<div class="empty">Niciun job pentru filtrele alese. Încearcă să scoți un filtru.</div>';
+  $("j-more").hidden = f.length <= shown.length;
+  var c = $("clr"); if (c) c.onclick = function () { cifFilter = ""; renderJobs(true); writeHash("joburi"); };
+}
+
+/* ---------- firms ---------- */
+var F = { CIF: 0, NUME: 1, JUDET: 2, ANG: 3, CIFRA: 4, SITE: 5, JOBURI: 6 };
+function filterFirms() {
+  var q = norm($("f-q").value).trim(), judet = $("f-judet").value, ang = $("f-ang").value, onlyJobs = $("f-jobs").checked, sort = $("f-sort").value;
+  var lo = 0, hi = 1e12; if (ang) { var p = ang.split("-"); lo = +p[0]; hi = +p[1]; }
+  var out = S.firms.filter(function (r) {
+    if (judet && r[F.JUDET] !== judet) return false;
+    if (onlyJobs && !r[F.JOBURI]) return false;
+    if (ang && !(r[F.ANG] != null && r[F.ANG] >= lo && r[F.ANG] <= hi)) return false;
+    if (q && (norm(r[F.NUME]) + " " + r[F.CIF] + " " + r[F.CIF].replace(/^0+/, "")).indexOf(q) === -1) return false;
+    return true;
+  });
+  var num = function (i) { return function (a, b) { return (b[i] || 0) - (a[i] || 0); }; };
+  var cmp = { ang: num(F.ANG), cifra: num(F.CIFRA), joburi: num(F.JOBURI), nume: function (a, b) { return norm(a[F.NUME]).localeCompare(norm(b[F.NUME]), "ro"); } }[sort];
+  return out.sort(cmp);
+}
+function renderFirms(reset) {
+  if (reset) S.firmsShown = PAGE_F;
+  S.fFirms = filterFirms();
+  var f = S.fFirms, shown = f.slice(0, S.firmsShown);
+  $("f-count").innerHTML = "<b>" + fmt(f.length) + "</b> firme";
+  $("f-body").innerHTML = shown.length ? shown.map(function (r) {
+    var url = safeUrl(r[F.SITE]);
+    return "<tr><td><b>" + esc(r[F.NUME]) + '</b><br><span style="color:var(--mut);font-size:12px">CIF ' + esc(r[F.CIF].replace(/^0+/, "")) + "</span></td><td>" + esc(r[F.JUDET] || "—") + '</td><td class="num">' + fmt(r[F.ANG]) + '</td><td class="num">' + money(r[F.CIFRA]) + "</td><td>" +
+      (url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer nofollow">' + esc(host(url)) + "</a>" : "—") + '</td><td class="num">' +
+      (r[F.JOBURI] ? '<a href="#joburi?cif=' + encodeURIComponent(r[F.CIF]) + '" data-cif="' + esc(r[F.CIF]) + '">' + r[F.JOBURI] + "</a>" : "0") + "</td></tr>";
+  }).join("") : '<tr><td colspan="6"><div class="empty">Nicio firmă pentru filtrele alese.</div></td></tr>';
+  $("f-more").hidden = f.length <= shown.length;
+}
+
+/* ---------- csv ---------- */
+function csvCell(v) { var s = Array.isArray(v) ? v.join("; ") : String(v == null ? "" : v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; }
+function downloadCsv(name, head, rows) {
+  var txt = String.fromCharCode(0xFEFF) + [head].concat(rows).map(function (r) { return r.map(csvCell).join(","); }).join("\r\n");
+  var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], { type: "text/csv;charset=utf-8" })); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+}
+
+/* ---------- init ---------- */
+function fillSelect(sel, values) { values.forEach(function (v) { var o = document.createElement("option"); o.value = v; o.textContent = v; sel.appendChild(o); }); }
+function debounce(fn, ms) { var t; return function () { clearTimeout(t); t = setTimeout(fn, ms); }; }
+function init() {
+  Promise.all([fetchJson("data/jobs.json"), fetchJson("data/firms.json"), fetchJson("data/meta.json")]).then(function (res) {
+    S.jobs = res[0].rows; S.firms = res[1].rows; S.meta = res[2];
+    var m = S.meta;
+    $("stats").innerHTML = [["firme verificate la ANAF", m.firms_checked], ["firme cu site găsit", m.firms_with_site], ["firme cu joburi", m.firms_with_jobs], ["joburi", m.jobs]]
+      .map(function (x) { return '<div class="stat"><b>' + fmt(x[1]) + "</b> " + x[0] + "</div>"; }).join("");
+    $("gen").textContent = m.generated || "—"; $("chk").textContent = fmt(m.firms_checked);
+    var judJ = {}, judF = {}, locs = {};
+    S.jobs.forEach(function (r) { if (r[J.JUDET]) judJ[r[J.JUDET]] = 1; r[J.LOC].forEach(function (l) { if (norm(l) !== "romania") locs[l] = (locs[l] || 0) + 1; }); });
+    S.firms.forEach(function (r) { if (r[F.JUDET]) judF[r[F.JUDET]] = 1; });
+    var coll = new Intl.Collator("ro");
+    fillSelect($("j-judet"), Object.keys(judJ).sort(coll.compare)); fillSelect($("f-judet"), Object.keys(judF).sort(coll.compare));
+    $("locs").innerHTML = Object.keys(locs).sort(function (a, b) { return locs[b] - locs[a]; }).slice(0, 300).map(function (l) { return '<option value="' + esc(l) + '">'; }).join("");
+    showTab(readHash());
+  }).catch(function (e) {
+    $("j-list").innerHTML = '<div class="empty">Nu am putut încărca datele (' + esc(e.message) + "). Reîncarcă pagina peste câteva minute.</div>";
+  });
+}
+document.querySelectorAll("nav button").forEach(function (b) { b.addEventListener("click", function () { showTab(b.dataset.tab); }); });
+["j-q", "j-loc"].forEach(function (id) { $(id).addEventListener("input", debounce(function () { renderJobs(true); writeHash("joburi"); }, 150)); });
+["j-judet", "j-wm", "j-sort", "j-exact"].forEach(function (id) { $(id).addEventListener("change", function () { renderJobs(true); writeHash("joburi"); }); });
+$("f-q").addEventListener("input", debounce(function () { renderFirms(true); writeHash("firme"); }, 150));
+["f-judet", "f-ang", "f-sort", "f-jobs"].forEach(function (id) { $(id).addEventListener("change", function () { renderFirms(true); writeHash("firme"); }); });
+$("j-more").addEventListener("click", function () { S.jobsShown += PAGE_J; renderJobs(false); });
+$("f-more").addEventListener("click", function () { S.firmsShown += PAGE_F; renderFirms(false); });
+$("j-reset").addEventListener("click", function () { ["j-q", "j-loc", "j-judet", "j-wm"].forEach(function (i) { $(i).value = ""; }); $("j-sort").value = "new"; $("j-exact").checked = false; cifFilter = ""; renderJobs(true); writeHash("joburi"); });
+$("f-reset").addEventListener("click", function () { ["f-q", "f-judet", "f-ang"].forEach(function (i) { $(i).value = ""; }); $("f-sort").value = "ang"; $("f-jobs").checked = false; renderFirms(true); writeHash("firme"); });
+$("j-csv").addEventListener("click", function () { downloadCsv("konig-joburi.csv", ["titlu", "firma", "cif", "localitati", "link", "mod_de_lucru", "gasit_la", "judet"], S.fJobs); });
+$("f-csv").addEventListener("click", function () { downloadCsv("konig-firme.csv", ["cif", "firma", "judet", "angajati", "cifra_de_afaceri", "site", "joburi_gasite"], S.fFirms); });
+document.addEventListener("click", function (e) {
+  var a = e.target.closest && e.target.closest("a[data-cif]");
+  if (a) { e.preventDefault(); cifFilter = a.dataset.cif; ["j-q", "j-loc"].forEach(function (i) { $(i).value = ""; }); showTab("joburi"); window.scrollTo(0, 0); }
+});
+window.addEventListener("hashchange", function () { var t = readHash(); showTab(t); });
+init();
+</script>
+</body>
+</html>

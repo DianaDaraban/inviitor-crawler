@@ -163,3 +163,12 @@ def test_a_url_shared_by_several_firms_goes_to_one_firm_only(tmp_path):
     assert urls["00000002"] == ["https://acme.ro/jobs/1", "https://acme.ro/jobs/2"]   # name matches the host
     assert "00000001" not in urls                                                       # lost its only (shared) job
     assert urls["00000003"] == ["https://x.ro/a"] and "00000004" not in urls            # no name match: lowest CIF
+
+
+def test_junk_titles_and_aggregator_pages_are_not_jobs():
+    for title in ["Accept all", "\u00bb Cite\u0219te mai mult\u2026", "candida\u021bii entry-level", "Locuri de Munca - Anunturi Oferte Joburi Full Time",
+                  "\U0001F9C2\u26EA Din ad\u00e2ncurile Salinei", "ab", "Cariere"]:
+        assert publish.clean_job(_raw(title=title)) is None, title
+    assert publish.clean_job(_raw(url="https://www.ejobs.ro/user/locuri-de-munca/x")) is None
+    for ok in ["Contabil", "Operator produc\u021bie", "Sales Engineer", "Aplicant suport clien\u021bi"]:
+        assert publish.clean_job(_raw(title=ok)) is not None, ok

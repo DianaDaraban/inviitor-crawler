@@ -1,0 +1,52 @@
+name: site
+
+on:
+  schedule:
+    - cron: "41 4 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "tools/site_data.py"
+      - ".github/workflows/site.yml"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch König state (run-state branch)
+        run: git clone --depth 1 --branch run-state "https://github.com/${{ github.repository }}.git" state_repo
+
+      - name: Fetch peViitor evidence (firms list)
+        run: git clone --depth 1 https://github.com/peviitor-scrapers/peviitor-evidenta.git evidenta
+
+      - name: Build site data
+        run: python tools/site_data.py --state state_repo --konig evidenta/data/konig --out site/data
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

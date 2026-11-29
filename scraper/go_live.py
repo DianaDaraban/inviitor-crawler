@@ -80,6 +80,26 @@ def canonical_location(loc: str) -> str | None:
     return _canon_map().get(key)
 
 
+# Titles that are page furniture or listing pages, not a job (found in Konig's first run: cookie buttons, "read more" links,
+# listing pages, tour offers). Compared folded (no diacritics, lower case).
+_JUNK_TITLE = re.compile(
+    r"^(accept( all)?|accepta( toate)?|respinge|cookies?|citeste mai mult|read more|afla mai mult|vezi (mai mult|toate|detalii)|"
+    r"aplica( acum)?|apply( now)?|cariere|careers|joburi|jobs|locuri de munca|toate joburile|candidatii.*)\W*$"
+    r"|^locuri de munca\b.*(anunturi|oferte)|anunturi oferte|^\W*(citeste mai mult|read more)")
+_AGGREGATORS = ("anuntul.ro", "ejobs.ro", "bestjobs.eu", "olx.ro", "publi24.ro", "hipo.ro", "undelucram.ro", "jooble.org",
+                "ro.jooble.org", "lucrativ.ro", "joblist.ro", "jobzz.ro")
+_EMOJI = re.compile("[\U0001F000-\U0001FFFF\u2600-\u27BF\u2B00-\u2BFF]")
+
+
+def is_junk(title: str, url: str) -> bool:
+    """True for a 'job' that is not one: button/link text, a listing page, an aggregator page or an emoji-titled offer."""
+    folded = model._fold(title)
+    if len(folded) < 4 or not re.search(r"[a-z]", folded) or _JUNK_TITLE.search(folded) or _EMOJI.search(title):
+        return True
+    host = urlparse(url).netloc.lower()
+    return any(host == a or host.endswith("." + a) for a in _AGGREGATORS)
+
+
 def clean_job(raw: dict) -> dict | None:
     """One raw Konig job -> job in the peViitor standard, or None when it cannot be made valid."""
     try:
@@ -100,7 +120,7 @@ def clean_job(raw: dict) -> dict | None:
         return None
     job["location"] = locs
     ok, _ = validate_job(job)
-    if not ok or urlparse(job["url"]).scheme not in ("http", "https"):
+    if not ok or urlparse(job["url"]).scheme not in ("http", "https") or is_junk(job["title"], job["url"]):
         return None
     if not (job["cif"].isdigit() and len(job["cif"]) == 8) or not job["company"]:
         return None
