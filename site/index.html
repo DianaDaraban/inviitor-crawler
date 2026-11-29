@@ -184,7 +184,7 @@ function jobCard(r) {
   var url = safeUrl(r[J.URL]);
   var locs = r[J.LOC].map(function (l) { return '<span class="chip">' + esc(l) + "</span>"; }).join("");
   var wm = r[J.WM] ? '<span class="chip g">' + esc({ remote: "Remote", hybrid: "Hibrid", "on-site": "La birou / pe teren" }[r[J.WM]] || r[J.WM]) + "</span>" : "";
-  var jd = r[J.JUDET] ? '<span class="chip n">' + esc(r[J.JUDET]) + "</span>" : "";
+  var jd = r[J.JUDET] && r[J.LOC].indexOf(r[J.JUDET]) === -1 ? '<span class="chip n">' + esc(r[J.JUDET]) + "</span>" : "";
   var dat = r[J.DATA] ? '<span class="chip n">găsit ' + esc(r[J.DATA]) + "</span>" : "";
   return '<article class="job"><h3>' + esc(r[J.TITLU]) + '</h3><div class="co"><a href="#joburi?cif=' + encodeURIComponent(r[J.CIF]) + '" data-cif="' + esc(r[J.CIF]) + '">' + esc(r[J.FIRMA]) + "</a> · " + esc(host(r[J.URL])) + "</div>" +
     '<div class="chips">' + locs + wm + jd + dat + '</div><div class="row"><span></span>' +
