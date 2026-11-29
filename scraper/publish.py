@@ -1,4 +1,4 @@
-"""DerKaiser jobs run + publish payloads. Dry-run by default: local files only.
+"""Konig jobs run + publish payloads. Dry-run by default: local files only.
 
 ``run_jobs`` takes the company documents (``docs.jsonl`` from the batch), finds each firm's own job
 ads through ``scraper.jobs``, checks every ad link is alive, writes ``jobs.jsonl`` and gives each
@@ -26,7 +26,7 @@ from . import model as M
 if TYPE_CHECKING:  # only for the annotation of run_jobs; the real import is lazy inside the function
     from .net import Net
 
-USER_AGENT = "DerKaiser-peViitor/0.1 (volunteer project; github.com/thetatu13)"
+USER_AGENT = "Konig-peViitor/0.1 (volunteer project; github.com/thetatu13)"
 
 
 class Pace:

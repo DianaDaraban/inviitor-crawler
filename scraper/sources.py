@@ -1,4 +1,4 @@
-"""DerKaiser data sources: CUIScan (full details by CIF) + CUIFirma (search by name).
+"""Konig data sources: CUIScan (full details by CIF) + CUIFirma (search by name).
 
 Division of labour (the two sites are not interchangeable):
 
@@ -35,7 +35,7 @@ from typing import Any, Callable, Iterable
 
 from .company_doc import build_company_doc, meets_conditions, pad_cif
 
-log = logging.getLogger("derkaiser.sources")
+log = logging.getLogger("konig.sources")
 
 OK = "ok"
 UNAVAILABLE = "unavailable"

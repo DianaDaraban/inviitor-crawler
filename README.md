@@ -28,7 +28,7 @@ Rularea finală, doar din surse publice și permise:
 | Career boards ATS verificate (Greenhouse, Lever, Workable, Workday) | 257 |
 | **Total** | **~8.600** (de la ~4.200 de firme) |
 
-Fiecare job are propriul link de anunț. Lista e în `derkaiser_joburi.csv` (generată local, nu e în repo).
+Fiecare job are propriul link de anunț. Lista e în `konig_joburi.csv` (generată local, nu e în repo).
 
 > **Ținta de 70.000 nu e atinsă cu surse legale.** Joburile mari stau pe eJobs, BestJobs, Undelucram, OLX și Publi24, iar
 > termenii lor interzic preluarea automată fără acord scris. Detalii în [`docs/TOS.md`](docs/TOS.md);
@@ -65,7 +65,7 @@ rețetă învățată pe firmă  →  feed-uri ATS publice  →  JSON-LD JobPost
 py -m pytest tests -q                                           # 536 teste, offline
 
 # joburile unor firme (docs.jsonl: {"id": "<CIF 8 cifre>", "company": "...", "website": []})
-py -m scraper.derkaiser --jobs docs.jsonl --out out --workers 8 --interval 3 --learn --no-render --recipes recipes
+py -m scraper.konig --jobs docs.jsonl --out out --workers 8 --interval 3 --learn --no-render --recipes recipes
 
 py -m scraper.posturi --out posturi_jobs.jsonl --interval 3     # sectorul public
 py -m scraper.boards  --out boards_jobs.jsonl                   # career boards ATS
@@ -81,7 +81,7 @@ powershell -File tools\firms_pipeline.ps1
 ```
 
 Listele „Situații financiare 2024" de pe data.gov.ro → filtru (≥ 3 angajați, cifră de afaceri > 0, fără CAEN 6420/6820) →
-ANAF (activă, formă juridică de societate) → `bridge` (site verificat) → `derkaiser --jobs` doar pe firmele cu site.
+ANAF (activă, formă juridică de societate) → `bridge` (site verificat) → `konig --jobs` doar pe firmele cu site.
 
 Pilotul a arătat că metoda nu aduce volum: din 274 de firme mici, 28 au site și 0 joburi pe el; din 60 de firme cu peste
 250 de angajați, 11 au site și doar 13 joburi de pe site-uri. Firmele își publică posturile pe portaluri, nu pe site-ul propriu.
@@ -94,7 +94,7 @@ listă de gazde permise · validarea Brewtality · verificare live a fiecărui l
 
 ## Format de ieșire
 
-`derkaiser_joburi.csv` și `*.jsonl`, cu câte un job pe rând: `titlu, firmă, cif, localitate, județ, remote, link, sursă`.
+`konig_joburi.csv` și `*.jsonl`, cu câte un job pe rând: `titlu, firmă, cif, localitate, județ, remote, link, sursă`.
 Formatul intern al motorului e cel din șablonul Brewtality 3:16 (schema Solr peViitor); pentru alt import
 (API, alt format de câmpuri) se adaugă un convertor în `scraper/publish.py`, odată ce schema destinației e cunoscută.
 

@@ -24,7 +24,7 @@ fișiere de ieșire append-only (reluabile), cache pe disc.
 ## Cum se rulează (toate citesc doar; nimic nu se trimite)
 ```
 py -m pytest tests -q                                   # 536 teste, offline
-py -m scraper.derkaiser --jobs docs.jsonl --out out --workers 8 --interval 3 --learn --no-render --recipes recipes
+py -m scraper.konig --jobs docs.jsonl --out out --workers 8 --interval 3 --learn --no-render --recipes recipes
 py -m scraper.portals   --docs docs.jsonl --out portal_jobs.jsonl --interval 3 --i-have-written-permission   # BestJobs: NU fără acord scris
 py -m scraper.ejobs     --out ejobs_jobs.jsonl --interval 3 --i-have-written-permission   # eJobs: NU fără acord scris
 py -m scraper.cc        --docs out/docs_with_jobs.jsonl --out cc_jobs.jsonl --crawls 4
@@ -63,7 +63,7 @@ accesul la indexul Common Crawl, 2 rețete învățate corect (Valrom, Carrefour
 ## Pipeline pe firme (rulat 2026-11-19, rezultate)
 `tools/firms_pipeline.ps1` (ruleaza din radacina repo-ului, reluabil): listele Ministerului Finantelor (data.gov.ro, "Situatii financiare 2024": `CUI,CAEN,I1..I20`,
 I13 = cifra de afaceri, I20 = nr. mediu de angajati) -> filtrare (>= 1 angajat, cifra > 0, fara CAEN 6420; prag in MIN_EMPLOYEES) -> ANAF (`anaf_batch.py`, activ, SRL/SA etc.) ->
-`scraper.bridge` (gaseste si VERIFICA site-ul: numele firmei + CIF pe pagina) -> `scraper.derkaiser --jobs` doar pe firmele cu site.
+`scraper.bridge` (gaseste si VERIFICA site-ul: numele firmei + CIF pe pagina) -> `scraper.konig --jobs` doar pe firmele cu site.
 Scripturile auxiliare sunt in `tools/firms_*.py` (cai relative la radacina repo-ului; datele in `run_firme/`, ignorate de git).
 
 **Rezultate pilot (nu s-a facut rularea pe toate firmele):**
@@ -103,14 +103,22 @@ Acum `Net.max_bytes` decide (boards: 60 MB). `boards.py`: 185 -> 250 joburi.
 - Schema e a noastra; schema inviitor.ro nu e cunoscuta (baza lor e un PostgreSQL, dar nu avem structura).
 - Descoperit la export: 14 joburi ANOFM aveau un CNP (13 cifre) in campul `cif` (angajatori persoane fizice). Sunt excluse din SQL si din CSV (`tools/export_csv.py`).
 - `jobs.cif` e optional: 1.389 de joburi (posturi.gov.ro 1.132 + ATS) n-au CIF; pastreaza `company_name`.
-- **Baza locala SQLite + cautare** (`scraper/jobdb.py`, `deschide_joburi.bat`): `py -m scraper.jobdb build|search|stats|serve`. Cautare fara diacritice (FTS5), filtre pe oras/judet/sursa/mod de lucru, pagina web read-only pe 127.0.0.1, fara dependinte. `derkaiser.db` e in .gitignore (se reconstruieste din jsonl).
+- **Baza locala SQLite + cautare** (`scraper/jobdb.py`, `deschide_joburi.bat`): `py -m scraper.jobdb build|search|stats|serve`. Cautare fara diacritice (FTS5), filtre pe oras/judet/sursa/mod de lucru, pagina web read-only pe 127.0.0.1, fara dependinte. `konig.db` e in .gitignore (se reconstruieste din jsonl).
 - `db/search.sql`: cautare optionala pentru Postgres (`search_jobs('text')`, unaccent + pg_trgm).
 - Pe datele reale: 8.824 joburi, 4.189 angajatori distincti; 4.887 joburi n-au oras (ANOFM care zice doar \"Romania\"; se repara cu rerularea ANOFM ~3 h).
 
 ## Rulare pe GitHub Actions (dry-run, pe zile)
 
-- Workflow: `.github/workflows/derkaiser-run.yml` (doar manual). Lucreaza ~5.5 h, salveaza starea pe branch-ul `run-state` si porneste singur urmatoarea felie pana termina.
+- Workflow: `.github/workflows/konig-run.yml` (doar manual). Lucreaza ~5.5 h, salveaza starea pe branch-ul `run-state` si porneste singur urmatoarea felie pana termina.
 - Pasi: 1) `powershell -ExecutionPolicy Bypass -File tools\seed_run_state.ps1` (o data, urca lista de firme + progresul de pe PC); 2) GitHub > Actions > "König run" > Run workflow.
-- Oprire: variabila de repo `DERKAISER_PAUSE=true` sau fisier `STOP` in `run-state`. Starea e in `run-state` (docs.jsonl, out/jobs.jsonl, run_summary.json).
+- Oprire: variabila de repo `KONIG_PAUSE=true` sau fisier `STOP` in `run-state`. Starea e in `run-state` (docs.jsonl, out/jobs.jsonl, run_summary.json).
 - Nu scrie nicaieri in afara de acest repo. `scrape.yml` (cron zilnic mostenit, putea scrie in API) a fost scos din cron, ramane doar manual.
 - Neverificat: daca ANAF/site-urile raspund de pe IP-urile GitHub, minutele gratuite (repo privat: 2000/luna) si regulile GitHub pentru rulari lungi.
+
+
+## Transfer / predare (2026-11-29)
+- Redenumit DerKaiser -> Konig (nume repo ASCII: `Konig`; nume afisat: K?nig). Fisiere: `.github/workflows/konig-run.yml`, `KONIG.md`, `scraper/konig.py`; identificator `konig-python-scraper`; user agent `Konig-peViitor/0.1`.
+- Pauza in Actions: variabila de repo `KONIG_PAUSE=true` (fosta `DERKAISER_PAUSE`) sau fisierul `STOP` pe branch-ul `run-state`. Branch-ul `run-state` (orphan, force-push) tine starea rularii: se pastreaza la transfer.
+- Teste: `py -m pytest -q` -> 601 trecute, 12 sarite.
+- Ramane DRY-RUN: nu scrie in peViitor/Solr/nicio baza. Portalurile (BestJobs, eJobs, OLX, Publi24, Lajumate, Undelucram) doar cu permisiune scrisa. Fara ocolire de Cloudflare/bot-detection. GDPR: minimizare date.
+- Rezultatul ultimei rulari complete (488.297/488.297 firme) nu e in repo (date mari); se pastreaza separat la Mihai.

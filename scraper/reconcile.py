@@ -33,9 +33,9 @@ SKIP_FOREIGN = "skip_foreign"
 CONFLICT_UNPADDED = "conflict_unpadded"
 REVIEW = "review"
 
-#: scrapers whose documents DerKaiser may update. Inviitor's are included because DerKaiser
+#: scrapers whose documents Konig may update. Inviitor's are included because Konig
 #: takes over its role; that is a pending decision for Sebi, hence configurable.
-DEFAULT_UPDATABLE = frozenset({"derkaiser-python-scraper", "inviitor-ro-nodejs-scraper"})
+DEFAULT_UPDATABLE = frozenset({"konig-python-scraper", "inviitor-ro-nodejs-scraper"})
 
 COMPARED_FIELDS = ("company", "brand", "status", "location", "address", "website", "anafData")
 

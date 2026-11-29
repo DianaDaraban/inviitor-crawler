@@ -1,4 +1,4 @@
-"""DerKaiser jobs (JSONL) -> one self-contained PostgreSQL import script (``db/schema.sql`` + upserts).
+"""Konig jobs (JSONL) -> one self-contained PostgreSQL import script (``db/schema.sql`` + upserts).
 
     py -m scraper.pgexport --out import.sql run_all/final_distinct.jsonl [more.jsonl ...]
         [--companies docs.jsonl] [--deactivate-missing]
@@ -171,7 +171,7 @@ def build_sql(rows: Iterable[dict], *, extras: dict[str, dict] | None = None, de
                 companies.setdefault(job["cif"], job["company"])
     stats.update(jobs=len(jobs), companies=len(companies))
 
-    out = ["-- DerKaiser import (generated). Safe to run again: upserts by CIF and URL.",
+    out = ["-- Konig import (generated). Safe to run again: upserts by CIF and URL.",
            f"-- rows read: {stats['rows']}, jobs: {len(jobs)}, companies: {len(companies)}, "
            f"duplicates: {stats['duplicates']}, skipped: {stats['skipped'] or 0}",
            "SET client_encoding = 'UTF8';", "SET standard_conforming_strings = on;", "BEGIN;", "", schema_sql.strip(), ""]
@@ -202,7 +202,7 @@ def build_sql(rows: Iterable[dict], *, extras: dict[str, dict] | None = None, de
 
 def main(argv: list[str] | None = None) -> int:
     """CLI: write the import script and print the statistics."""
-    ap = argparse.ArgumentParser(description="DerKaiser jobs (jsonl) -> PostgreSQL import script (writes a file only)")
+    ap = argparse.ArgumentParser(description="Konig jobs (jsonl) -> PostgreSQL import script (writes a file only)")
     ap.add_argument("jobs", nargs="+", help="jobs jsonl files (later duplicates of a URL are ignored)")
     ap.add_argument("--out", required=True)
     ap.add_argument("--companies", help="company documents jsonl (id, employees, website) to enrich the companies table")

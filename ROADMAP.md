@@ -74,7 +74,7 @@ Repo in org (dupa aprobare), layout `multi` in `fleet.json`, `SCRAPERS.md`, heal
 - Potrivire exacta pe nume; niciodata "primul rezultat".
 
 ---
-**Stare 2026-11-13:** F0 inchisa, F2 inchisa cu rezerve (vezi DERKAISER.md, 'Rezultate teste de uzura'). Urmatoarea: F1 (blocaje Sebi), apoi F3.
+**Stare 2026-11-13:** F0 inchisa, F2 inchisa cu rezerve (vezi KONIG.md, 'Rezultate teste de uzura'). Urmatoarea: F1 (blocaje Sebi), apoi F3.
 
 **Update:** F4 partea offline (reconcile + plan) gata si testata simulat; scrierea reala asteapta Solr (F1).
 

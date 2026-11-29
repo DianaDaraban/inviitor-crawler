@@ -5,7 +5,7 @@ from datetime import date
 
 import pytest
 
-from scraper import batch, derkaiser, reconcile as rc
+from scraper import batch, konig, reconcile as rc
 from scraper import sources as src
 from scraper.company_doc import build_company_doc
 
@@ -43,7 +43,7 @@ def test_only_unpadded_legacy_document_is_a_conflict_not_a_create():
 
 
 def test_two_documents_with_same_exact_id_need_review():
-    a = stored(scraperFile="derkaiser-python-scraper")
+    a = stored(scraperFile="konig-python-scraper")
     assert rc.decide(ours(), [a, dict(a)]).action == rc.REVIEW
 
 
@@ -60,12 +60,12 @@ def test_document_owned_by_a_fleet_scraper_is_never_overwritten():
 
 
 def test_own_unchanged_document_is_skipped_even_if_lastscraped_and_jobs_differ():
-    existing = stored(scraperFile="derkaiser-python-scraper", lastScraped="2020-01-01", existingJobsCount=[99])
+    existing = stored(scraperFile="konig-python-scraper", lastScraped="2020-01-01", existingJobsCount=[99])
     assert rc.decide(ours(), [existing]).action == rc.SKIP_UNCHANGED
 
 
 def test_own_document_that_differs_is_updated_and_lists_the_fields():
-    existing = stored(scraperFile="derkaiser-python-scraper", location=["Altundeva"], brand="OLD BRAND")
+    existing = stored(scraperFile="konig-python-scraper", location=["Altundeva"], brand="OLD BRAND")
     d = rc.decide(ours(), [existing])
     assert d.action == rc.UPDATE and d.changed == ["brand", "location"]
 
@@ -73,16 +73,16 @@ def test_own_document_that_differs_is_updated_and_lists_the_fields():
 def test_inviitor_documents_are_updatable_by_default_but_configurable():
     existing = stored(scraperFile="inviitor-ro-nodejs-scraper", brand="OLD")
     assert rc.decide(ours(), [existing]).action == rc.UPDATE
-    assert rc.decide(ours(), [existing], updatable={"derkaiser-python-scraper"}).action == rc.SKIP_FOREIGN
+    assert rc.decide(ours(), [existing], updatable={"konig-python-scraper"}).action == rc.SKIP_FOREIGN
 
 
 def test_solr_style_single_element_lists_do_not_cause_false_differences():
-    existing = stored(scraperFile=["derkaiser-python-scraper"], company=[ours()["company"]], status=["activ"])
+    existing = stored(scraperFile=["konig-python-scraper"], company=[ours()["company"]], status=["activ"])
     assert rc.decide(ours(), [existing]).action == rc.SKIP_UNCHANGED
 
 
 def test_exact_document_next_to_a_legacy_one_is_noted():
-    exact = stored(scraperFile="derkaiser-python-scraper")
+    exact = stored(scraperFile="konig-python-scraper")
     legacy = stored(id="1559737", scraperFile="inviitor-ro-nodejs-scraper")
     d = rc.decide(ours(), [exact, legacy])
     assert d.action == rc.SKIP_UNCHANGED and "also unpadded: 1559737" in d.reason
@@ -136,8 +136,8 @@ def test_cli_existing_flag_produces_a_plan(tmp_path, monkeypatch, capsys):
     cifs = tmp_path / "cifs.txt"
     cifs.write_text("10\n20\n", encoding="utf-8")
     existing = tmp_path / "existing.jsonl"
-    existing.write_text(json.dumps({"id": "00000010", "scraperFile": "derkaiser-python-scraper"}) + "\n", encoding="utf-8")
-    code = derkaiser.main(["--cifs", str(cifs), "--out", str(tmp_path / "out"), "--pause", "0", "--existing", str(existing)])
+    existing.write_text(json.dumps({"id": "00000010", "scraperFile": "konig-python-scraper"}) + "\n", encoding="utf-8")
+    code = konig.main(["--cifs", str(cifs), "--out", str(tmp_path / "out"), "--pause", "0", "--existing", str(existing)])
     assert code == 0
     plan = json.loads(capsys.readouterr().out)["plan"]
     assert plan["create"] == 1 and sum(plan.values()) == 2

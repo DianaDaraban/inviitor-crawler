@@ -1,4 +1,4 @@
-"""PostgreSQL export: unit tests always; the integration tests run when `psql` and DERKAISER_PG_URL are available."""
+"""PostgreSQL export: unit tests always; the integration tests run when `psql` and KONIG_PG_URL are available."""
 import json
 import os
 import shutil
@@ -117,8 +117,8 @@ def test_cli_roundtrip(tmp_path):
 
 # ---------- integration against a real PostgreSQL ----------
 
-PG = os.environ.get("DERKAISER_PG_URL")
-needs_pg = pytest.mark.skipif(not (PG and shutil.which("psql")), reason="set DERKAISER_PG_URL and install psql")
+PG = os.environ.get("KONIG_PG_URL")
+needs_pg = pytest.mark.skipif(not (PG and shutil.which("psql")), reason="set KONIG_PG_URL and install psql")
 
 
 def psql(*args, sql=None):

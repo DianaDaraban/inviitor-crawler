@@ -1,4 +1,4 @@
-"""DerKaiser batch runner (phase 2): many firms, dry-run only, resumable.
+"""Konig batch runner (phase 2): many firms, dry-run only, resumable.
 
 Writes ONLY local files; there is no Solr/peViitor write anywhere in this module.
 
@@ -35,7 +35,7 @@ from typing import Any, Callable, Iterable
 from . import reconcile, sources as src
 from .company_doc import pad_cif
 
-log = logging.getLogger("derkaiser.batch")
+log = logging.getLogger("konig.batch")
 
 TERMINAL = {src.OK, src.NOT_FOUND, src.IGNORED, src.INVALID}
 

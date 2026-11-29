@@ -30,7 +30,7 @@ Stare: **doar local**, nepublicat. Nu exista repo GitHub, nu s-a facut push.
 4. Codul `inviitor-ro-nodejs-scraper` (de portat).
 5. Mod "multe firme" in `main.py` (template-ul e pe o singura firma, din `config/company.json`).
 6. Limitele de rate si termenii CUIScan/CUIFirma pentru volume mari (de verificat).
-7. Decizie `scraperFile`: acum `derkaiser-python-scraper` (ca Inviitor); flota pune URL-ul workflow-ului.
+7. Decizie `scraperFile`: acum `konig-python-scraper` (ca Inviitor); flota pune URL-ul workflow-ului.
 
 ## Reguli pana la publicare
 
@@ -65,7 +65,7 @@ Stare: **doar local**, nepublicat. Nu exista repo GitHub, nu s-a facut push.
   (la fel `Mun.`/`Ors.`); `MUNICIPIUL BUCURESTI` cu sedila -> `Municipiul Bucuresti`.
 
 ### F2 (inchisa, cu rezerve)
-Mod multi-firma: `py -m scraper.derkaiser --cifs lista.txt --out folder` (doar local, dry-run).
+Mod multi-firma: `py -m scraper.konig --cifs lista.txt --out folder` (doar local, dry-run).
 - **Test live:** 56 intrari (46 CIF-uri din flota + murdarii + duplicate), proces ucis dupa 45 s
   (15 firme facute), reluat: 15 sarite, 0 refacute, 0 pierdute, 46 documente unice, toate cu id pe 8 cifre
   si status activ; 'abc' si '12-34' raportate invalid.
@@ -84,7 +84,7 @@ Mod multi-firma: `py -m scraper.derkaiser --cifs lista.txt --out folder` (doar l
 
 `scraper/reconcile.py` decide ce s-ar face cu fiecare firma fata de documentele deja existente
 (doar planificare; nu citeste si nu scrie in Solr). Folosire:
-`py -m scraper.derkaiser --cifs lista.txt --out folder --existing existente.jsonl` => `plan.jsonl` + `plan` in `report.json`.
+`py -m scraper.konig --cifs lista.txt --out folder --existing existente.jsonl` => `plan.jsonl` + `plan` in `report.json`.
 
 Reguli, in ordine:
 1. niciun document pentru acest CUI -> `create`

@@ -7,14 +7,14 @@ Doua variante, cu aceleasi reguli de date:
 
 ## Varianta 1: baza locala + pagina de cautare
 
-Dublu-click pe `deschide_joburi.bat` (la radacina proiectului): construieste `derkaiser.db` prima oara si deschide in browser
+Dublu-click pe `deschide_joburi.bat` (la radacina proiectului): construieste `konig.db` prima oara si deschide in browser
 o pagina de cautare (merge doar pe acest calculator, nu scrie nimic in baza).
 
 ```bash
-py -m scraper.jobdb build derkaiser.db run_all/final_distinct.jsonl run_all/boards_jobs2.jsonl run_firme/full/out/jobs.jsonl --companies run_firme/full/docs.jsonl
-py -m scraper.jobdb search derkaiser.db "asistent medical" --county arges     # din terminal
-py -m scraper.jobdb stats derkaiser.db                                     # totaluri, surse, orase, angajatori
-py -m scraper.jobdb serve derkaiser.db --open                              # pagina de cautare
+py -m scraper.jobdb build konig.db run_all/final_distinct.jsonl run_all/boards_jobs2.jsonl run_firme/full/out/jobs.jsonl --companies run_firme/full/docs.jsonl
+py -m scraper.jobdb search konig.db "asistent medical" --county arges     # din terminal
+py -m scraper.jobdb stats konig.db                                     # totaluri, surse, orase, angajatori
+py -m scraper.jobdb serve konig.db --open                              # pagina de cautare
 ```
 
 Cautarea ignora diacriticele si majusculele si accepta inceput de cuvant ("asist med" gaseste "Asistent medical").
@@ -52,7 +52,7 @@ Necesita extensiile `unaccent` si `pg_trgm` (se pot crea de proprietarul bazei, 
 ## Teste pe un Postgres real
 
 ```bash
-DERKAISER_PG_URL=postgresql://user@host/baza_de_test py -m pytest tests/test_pgexport.py tests/test_jobdb.py
+KONIG_PG_URL=postgresql://user@host/baza_de_test py -m pytest tests/test_pgexport.py tests/test_jobdb.py
 ```
 Fara variabila (sau fara `psql`), testele de integrare sunt sarite. Ele sterg tabelele `jobs`/`companies`, deci **nu** le indica o baza reala.
 

@@ -1,4 +1,4 @@
-name: Scrape (manual only; the daily cron was removed in DerKaiser: it could write to the API)
+name: Scrape (manual only; the daily cron was removed in Konig: it could write to the API)
 
 # CANONICAL CALLER PATTERN — copy this whole file into a new company
 # scraper repo unchanged. Do NOT copy scrape-reusable.yml itself; that stays

@@ -1,7 +1,7 @@
 """Bridge: firm list (CIF + name + employees) -> website finder -> documents the job scraper reads.
 
 ``python -m scraper.bridge --firms financials.jsonl --out bridge_docs.jsonl`` finds each firm's own website, then
-``python -m scraper.derkaiser --jobs bridge_docs.jsonl ...`` scrapes its jobs. A site is accepted only when the page
+``python -m scraper.konig --jobs bridge_docs.jsonl ...`` scrapes its jobs. A site is accepted only when the page
 proves it belongs to the firm (``model.verify_site``: full distinctive name AND the firm's CIF, or ``.ro`` + 'romania').
 Resumable (append-only, skips CIFs already written), read-only, slow on purpose. ``get(url) -> text`` is injected.
 """
@@ -129,12 +129,12 @@ def _safe_find(firm, get, resolves=None):
 
 
 def main(argv: list[str] | None = None) -> int:
-    """CLI: firms jsonl -> verified websites -> documents for `derkaiser --jobs` (biggest employers first)."""
+    """CLI: firms jsonl -> verified websites -> documents for `konig --jobs` (biggest employers first)."""
     import argparse
 
     from . import net as N
 
-    ap = argparse.ArgumentParser(description="firms (CIF, name, employees) -> verified website -> docs for derkaiser --jobs")
+    ap = argparse.ArgumentParser(description="firms (CIF, name, employees) -> verified website -> docs for konig --jobs")
     ap.add_argument("--firms", required=True, help="jsonl with cif/id, company/name, employees (e.g. financials.jsonl)")
     ap.add_argument("--out", required=True)
     ap.add_argument("--min-employees", type=int, default=1)

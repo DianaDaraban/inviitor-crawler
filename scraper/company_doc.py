@@ -1,6 +1,6 @@
-"""DerKaiser company document: the full peViitor company-core contract.
+"""Konig company document: the full peViitor company-core contract.
 
-DerKaiser is a multi-company scraper, so unlike the single-company template
+Konig is a multi-company scraper, so unlike the single-company template
 modules it builds the *whole* company-core document itself and refuses to
 emit one that is missing any field. The contract (11 fields) was read from a
 real document (Inviitor-created) and from the company.json snapshots in the
@@ -25,7 +25,7 @@ import re
 from datetime import date, datetime
 from typing import Any
 
-SCRAPER_FILE = "derkaiser-python-scraper"
+SCRAPER_FILE = "konig-python-scraper"
 CIF_WIDTH = 8
 STATUSES = ("activ", "suspendat", "inactiv", "radiat")
 

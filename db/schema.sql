@@ -1,4 +1,4 @@
--- DerKaiser: PostgreSQL schema for jobs found at Romanian firms. Idempotent (safe to run again).
+-- Konig: PostgreSQL schema for jobs found at Romanian firms. Idempotent (safe to run again).
 --
 -- GDPR / data minimisation: only what is needed to link a job to its source.
 -- There is deliberately NO column for the job description, CVs or any personal data.

@@ -1,5 +1,5 @@
 # Seeds the `run-state` branch on GitHub with the firm list and the progress made on this PC so far.
-# Run once from the DerKaiser folder:  powershell -ExecutionPolicy Bypass -File tools\seed_run_state.ps1
+# Run once from the Konig folder:  powershell -ExecutionPolicy Bypass -File tools\seed_run_state.ps1
 # Only pushes to YOUR repo (branch run-state). Dry-run data, no credentials.
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
@@ -22,11 +22,11 @@ if (Test-Path "$root\recipes") { Copy-Item "$root\recipes" "$tmp\recipes" -Recur
 Set-Location $tmp
 "firms_active.jsonl`ncache/`n*.tmp" | Set-Content .gitignore -Encoding ascii
 git init -q -b run-state
-git config user.name "derkaiser-seed"; git config user.email "derkaiser-seed@users.noreply.github.com"
+git config user.name "konig-seed"; git config user.email "konig-seed@users.noreply.github.com"
 git add -A
 git commit -q -m "seed run-state"
 $url = (git -C $root remote get-url origin)
 git push --force $url run-state:run-state
 Set-Location $root
 Remove-Item $tmp -Recurse -Force
-Write-Host "run-state seeded. Now: GitHub > Actions > 'DerKaiser run' > Run workflow."
+Write-Host "run-state seeded. Now: GitHub > Actions > 'Konig run' > Run workflow."
