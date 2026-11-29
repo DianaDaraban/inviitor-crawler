@@ -7,7 +7,7 @@ What it publishes: ``out/jobs.jsonl`` from the run state, cleaned to the peViito
 (company in capitals, 8-digit CIF, location = exact Romanian locality with comma diacritics or ``Romania``,
 workmode only remote/on-site/hybrid, one job per URL, title without HTML and at most 200 characters).
 
-Company documents (OFF by default, switch ``--companies``; Konig publishes only jobs unless asked): for every firm it publishes jobs for, Konig first makes sure the company exists in peViitor.
+Company documents (ON by default, ``--no-companies`` turns them off): for every firm it publishes jobs for, Konig first makes sure the company exists in peViitor.
 A company that already exists is NEVER overwritten (GET /v1/company/?cif=). A missing one is created (PUT /firme/company/add/)
 from ANAF (name, address, status) plus the website Konig found; inactive or invalid companies are not written and their
 jobs are not sent. A failure creating the company skips the firm for this run (it is retried on the next one).
@@ -299,13 +299,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--state", required=True)
     ap.add_argument("--max-firms", type=int, default=None)
     ap.add_argument("--preview", action="store_true", help="do everything except the upload")
-    ap.add_argument("--companies", action="store_true", help="ALSO create missing company documents in peViitor (off by default: Konig keeps company data to itself)")
+    ap.add_argument("--no-companies", action="store_true", help="jobs only: do not create company documents")
     ap.add_argument("--jobs", default=None, help="jobs.jsonl (default: <state>/out/jobs.jsonl)")
     ap.add_argument("--ledger", default=None, help="folder for publish_state.json and publish_log.jsonl (default: the state folder)")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     stats = run(args.state, max_firms=args.max_firms, preview=args.preview, jobs_file=args.jobs, ledger=args.ledger,
-                 companies=args.companies)
+                 companies=not args.no_companies)
     print(json.dumps(stats), flush=True)
     return 0
 

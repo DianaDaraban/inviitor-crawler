@@ -155,6 +155,6 @@ Din 2026-11-29 Konig scrie joburile in peViitor (nu mai e doar dry-run pentru jo
   API-ul raspunde 404 „No jobs for CIF" pentru o firma fara joburi: asta inseamna firma libera.
 - Evidenta: branch-ul `publish-state` (publish_state.json = ce s-a publicat, publish_log.jsonl = fiecare trimitere).
 - Oprire: variabila de repo `KONIG_PUBLISH=false` (opreste doar publicarea) sau `KONIG_PAUSE=true` (opreste tot).
-- Documente de companie: NU se creeaza in peViitor (decizia lui Mihai, 2026-11-29: datele companiilor raman in Konig, din cautarea lui). Exista optiunea `--companies` (creeaza companiile lipsa din ANAF + site, fara sa suprascrie), dar e oprita implicit. Doua companii au fost create din greseala la un test: CALIPSO SRL (00045274) si PLASTOR SA (00054744).
-- Joburile se trimit doar. Joburile disparute de pe site nu sunt sterse de Konig.
+- Documente de companie (decizia lui Mihai, 2026-11-29): Konig creeaza si compania, ca din companie sa se ajunga la joburile ei (legatura = CIF: `company.id` = `job.cif`). Compania se face din cautarea lui Konig: ANAF (nume, adresa, status) + site-ul gasit; una care exista deja in peViitor (GET /v1/company/?cif=) nu se suprascrie niciodata; firma inactiva sau cu document invalid nu se scrie (nici joburile ei). Oprire: `--no-companies`.
+Joburile disparute de pe site nu sunt sterse de Konig.
 - Neacoperit: titlurile ALL UPPER (49%, decizie pendinte cu Ale) raman cum sunt pe site.
