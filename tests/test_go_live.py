@@ -39,13 +39,13 @@ def _write(tmp_path, rows):
 def test_run_uploads_dedups_and_remembers(tmp_path):
     st = _write(tmp_path, [_raw(), _raw(), _raw(url="https://x.ro/j/2", title="Contabil")])
     sent = []
-    r = publish.run(st, blocked={"99999999": "x"}, query=lambda c: {"numFound": 0, "docs": []},
+    r = publish.run(st, companies=False, blocked={"99999999": "x"}, query=lambda c: {"numFound": 0, "docs": []},
                     upload=lambda jobs: sent.extend(jobs), sleep=lambda s: None)
     assert r["firms_published"] == 1 and r["jobs_sent"] == 2 and len(sent) == 2
     state = json.loads((st / "publish_state.json").read_text(encoding="utf-8"))
     assert sorted(state["01234567"]) == ["https://x.ro/j/1", "https://x.ro/j/2"]
     sent.clear()
-    r2 = publish.run(st, blocked={}, query=lambda c: {"numFound": 2, "docs": [{"url": u} for u in state["01234567"]]},
+    r2 = publish.run(st, companies=False, blocked={}, query=lambda c: {"numFound": 2, "docs": [{"url": u} for u in state["01234567"]]},
                      upload=lambda jobs: sent.extend(jobs), sleep=lambda s: None)
     assert r2["jobs_sent"] == 0 and sent == []
 
@@ -53,7 +53,7 @@ def test_run_uploads_dedups_and_remembers(tmp_path):
 def test_run_skips_blocked_firms_and_firms_of_other_scrapers(tmp_path):
     st = _write(tmp_path, [_raw(), _raw(cif="2", url="https://y.ro/1")])
     sent = []
-    r = publish.run(st, blocked={"00000002": "has a scraper in the fleet"},
+    r = publish.run(st, companies=False, blocked={"00000002": "has a scraper in the fleet"},
                     query=lambda c: {"numFound": 1, "docs": [{"url": "https://other/1"}]},
                     upload=lambda jobs: sent.extend(jobs), sleep=lambda s: None)
     assert sent == [] and r["firms_skipped"] == 2
@@ -68,14 +68,14 @@ def test_run_does_not_write_when_the_api_query_fails(tmp_path):
         raise RuntimeError("api down")
 
     sent = []
-    r = publish.run(st, blocked={}, query=boom, upload=lambda jobs: sent.extend(jobs), sleep=lambda s: None)
+    r = publish.run(st, companies=False, blocked={}, query=boom, upload=lambda jobs: sent.extend(jobs), sleep=lambda s: None)
     assert sent == [] and r["firms_skipped"] == 1
 
 
 def test_preview_sends_nothing(tmp_path):
     st = _write(tmp_path, [_raw()])
     sent = []
-    r = publish.run(st, preview=True, blocked={}, query=lambda c: {"numFound": 0, "docs": []},
+    r = publish.run(st, preview=True, companies=False, blocked={}, query=lambda c: {"numFound": 0, "docs": []},
                     upload=lambda jobs: sent.extend(jobs), sleep=lambda s: None)
     assert sent == [] and r["firms_published"] == 1 and not (st / "publish_state.json").exists()
 
@@ -101,7 +101,52 @@ def test_existing_jobs_treats_404_no_jobs_as_empty_and_other_errors_as_errors(mo
 def test_ledger_folder_is_separate_from_the_state(tmp_path):
     st = _write(tmp_path, [_raw()])
     led = tmp_path / "ledger"
-    publish.run(st, ledger=led, blocked={}, query=lambda c: {"numFound": 0, "docs": []},
+    publish.run(st, ledger=led, companies=False, blocked={}, query=lambda c: {"numFound": 0, "docs": []},
                 upload=lambda jobs: None, sleep=lambda s: None)
     assert (led / "publish_state.json").exists() and (led / "publish_log.jsonl").exists()
     assert not (st / "publish_state.json").exists()
+
+
+def _co_run(tmp_path, exists, recs, put, rows=None):
+    st = _write(tmp_path, rows or [_raw(cif="1234567")])
+    (st / "docs_site.jsonl").write_text(json.dumps({"id": "01234567", "website": ["https://acme.ro"]}) + "\n", encoding="utf-8")
+    sent = []
+    r = publish.run(st, blocked={}, query=lambda c: {"numFound": 0, "docs": []}, upload=lambda jobs: sent.extend(jobs),
+                    exists=exists, anaf=lambda cifs, today: recs, put_company=put, sleep=lambda s: None)
+    return st, sent, r
+
+
+REC = {"01234567": {"name": "Acme SRL", "address": "Str. X, Municipiul Sibiu, Sibiu", "inactive": False}}
+
+
+def test_missing_company_is_created_from_anaf_then_jobs_are_sent(tmp_path):
+    put = []
+    st, sent, r = _co_run(tmp_path, lambda c: False, REC, put.append)
+    assert r["companies_created"] == 1 and len(put) == 1 and len(sent) == 1
+    d = put[0]
+    assert d["id"] == "01234567" and d["company"] == "ACME SRL" and d["status"] == "activ"
+    assert d["website"] == ["https://acme.ro"] and d["existingJobsCount"] == [1] and d["location"]
+    assert json.loads((st / "companies_state.json").read_text(encoding="utf-8")) == ["01234567"]
+
+
+def test_existing_company_is_never_overwritten(tmp_path):
+    put = []
+    _, sent, r = _co_run(tmp_path, lambda c: True, {}, put.append)
+    assert put == [] and r["companies_existing"] == 1 and len(sent) == 1
+
+
+def test_inactive_or_unknown_company_blocks_the_firms_jobs(tmp_path):
+    put = []
+    bad = {"01234567": {**REC["01234567"], "inactive": True}}
+    _, sent, r = _co_run(tmp_path, lambda c: False, bad, put.append)
+    assert put == [] and sent == [] and r["firms_skipped"] == 1
+    _, sent2, r2 = _co_run(tmp_path / "b", lambda c: False, {}, put.append)
+    assert put == [] and sent2 == [] and r2["firms_skipped"] == 1
+
+
+def test_company_failure_skips_the_firm_but_not_the_run(tmp_path):
+    def boom(doc):
+        raise RuntimeError("PUT failed")
+
+    _, sent, r = _co_run(tmp_path, lambda c: False, REC, boom)
+    assert sent == [] and r["firms_skipped"] == 1 and r["companies_created"] == 0

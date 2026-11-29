@@ -7,6 +7,11 @@ What it publishes: ``out/jobs.jsonl`` from the run state, cleaned to the peViito
 (company in capitals, 8-digit CIF, location = exact Romanian locality with comma diacritics or ``Romania``,
 workmode only remote/on-site/hybrid, one job per URL, title without HTML and at most 200 characters).
 
+Company documents: for every firm it publishes jobs for, Konig first makes sure the company exists in peViitor.
+A company that already exists is NEVER overwritten (GET /v1/company/?cif=). A missing one is created (PUT /firme/company/add/)
+from ANAF (name, address, status) plus the website Konig found; inactive or invalid companies are not written and their
+jobs are not sent. A failure creating the company skips the firm for this run (it is retried on the next one).
+
 Guards (a firm that fails one is skipped and written to the log, nothing is sent for it):
 - the firm has a scraper in the fleet, or somebody reserved it (``evidenta_firme_peviitor.csv`` of the evidence repo);
   if that list cannot be read, nothing is published;
@@ -32,11 +37,15 @@ from urllib.parse import urlparse
 
 import requests
 
-from . import api, model
+from . import anaf_batch, api, model
+from .company_doc import build_company_doc, meets_conditions
 from .validate import validate_job
 
 log = logging.getLogger("scraper.go_live")
 
+COMPANY_URL = "https://api.peviitor.ro/v1/company/"
+_HEADERS = {"origin": "https://peviitor.ro", "referer": "https://peviitor.ro/",
+            "User-Agent": "Konig-peViitor/0.2 (volunteer project; github.com/peviitor-scrapers/Konig)"}
 EVIDENCE_CSV = "https://raw.githubusercontent.com/peviitor-scrapers/peviitor-evidenta/main/data/evidenta_firme_peviitor.csv"
 BATCH = 50          # jobs per upload
 PAUSE = 1.0         # seconds between calls (the Solr runs on a small board)
@@ -150,8 +159,55 @@ def existing_jobs(cif: str) -> dict:
         raise
 
 
+def company_exists(cif: str) -> bool:
+    """True when peViitor already has a company document for the CIF (it is then never overwritten)."""
+    r = requests.get(COMPANY_URL, params={"cif": cif}, headers=_HEADERS, timeout=30)
+    if r.status_code == 404:
+        return False
+    if not r.ok:
+        raise RuntimeError(f"company lookup {r.status_code}")
+    return bool((r.json() or {}).get("company"))
+
+
+def anaf_records(cifs: list[str], today: str, sleep=time.sleep, fetch=anaf_batch.fetch_batch) -> dict[str, dict]:
+    """ANAF records for the CIFs (100 per request). A failed request leaves its CIFs out: they are retried next run."""
+    out: dict[str, dict] = {}
+    for i in range(0, len(cifs), anaf_batch.BATCH):
+        try:
+            found, _missing = fetch(cifs[i:i + anaf_batch.BATCH], today)
+        except Exception as exc:  # SourceUnavailable and network errors
+            log.warning("ANAF batch failed: %s", exc)
+            continue
+        out.update(found)
+        sleep(2.0)
+    return out
+
+
+def load_websites(state: Path) -> dict[str, str]:
+    """CIF -> first website, from the documents the run found (``docs_site.jsonl``)."""
+    out: dict[str, str] = {}
+    path = state / "docs_site.jsonl"
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            try:
+                d = json.loads(line)
+            except ValueError:
+                continue
+            sites = d.get("website") or []
+            if d.get("id") and sites:
+                out[str(d["id"]).zfill(8)] = str(sites[0])
+    return out
+
+
+def make_company_doc(cif: str, rec: dict, website: str, jobs_count: int) -> dict:
+    """11-field company document from an ANAF record (``scraperFile`` as set by company_doc)."""
+    anaf = {"cui": cif, "name": rec.get("name", ""), "address": rec.get("address", ""), "inactive": rec.get("inactive", False)}
+    return build_company_doc(anaf, website=website, jobs_count=jobs_count)
+
+
 def run(state: str | Path, *, max_firms: int | None = None, preview: bool = False, jobs_file: str | None = None,
-        blocked: dict[str, str] | None = None, ledger: str | Path | None = None, query=existing_jobs, upload=api.upsert_jobs, sleep=time.sleep) -> dict:
+        blocked: dict[str, str] | None = None, ledger: str | Path | None = None, companies: bool = True, query=existing_jobs, upload=api.upsert_jobs,
+        exists=company_exists, anaf=None, put_company=api.upsert_company, sleep=time.sleep) -> dict:
     st = Path(state)
     jobs_by_cif = load_jobs(Path(jobs_file) if jobs_file else st / "out" / "jobs.jsonl")
     blocked = blocked_cifs() if blocked is None else blocked
@@ -159,7 +215,12 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
     led.mkdir(parents=True, exist_ok=True)
     pub_path, log_path = led / "publish_state.json", led / "publish_log.jsonl"
     published: dict[str, list[str]] = _load(pub_path, {})
-    stats = {"firms_seen": len(jobs_by_cif), "firms_published": 0, "firms_skipped": 0, "jobs_sent": 0, "preview": preview}
+    comp_path = led / "companies_state.json"
+    comp_done: set[str] = set(_load(comp_path, []))
+    stats = {"firms_seen": len(jobs_by_cif), "firms_published": 0, "firms_skipped": 0, "jobs_sent": 0,
+             "companies_created": 0, "companies_existing": 0, "preview": preview}
+    websites = load_websites(st) if companies else {}
+    recs: dict[str, dict] | None = None
 
     def note(**kw):
         kw["at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -184,6 +245,33 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
             stats["firms_skipped"] += 1
             note(cif=cif, action="skip", reason=f"peViitor already has {len(foreign)} job(s) of another scraper")
             continue
+        if companies and cif not in comp_done:
+            try:
+                if exists(cif):
+                    comp_done.add(cif)
+                    stats["companies_existing"] += 1
+                elif preview:
+                    note(cif=cif, action="preview-company")
+                else:
+                    if recs is None:
+                        todo = sorted(c for c in jobs_by_cif if c not in blocked and c not in comp_done)
+                        recs = (anaf or anaf_records)(todo, datetime.now(timezone.utc).date().isoformat())
+                    if cif not in recs:
+                        raise RuntimeError("not found in ANAF (or ANAF unavailable)")
+                    doc = make_company_doc(cif, recs[cif], websites.get(cif, ""), len(jobs))
+                    verdict = meets_conditions(doc)
+                    if not verdict["ok"]:
+                        raise RuntimeError("company document not valid: " + "; ".join(verdict["reasons"]))
+                    put_company(doc)
+                    comp_done.add(cif)
+                    stats["companies_created"] += 1
+                    note(cif=cif, company=doc["company"], action="company", website=doc["website"], location=doc["location"])
+                    comp_path.write_text(json.dumps(sorted(comp_done)), encoding="utf-8")
+                    sleep(PAUSE)
+            except Exception as exc:  # no company, no jobs for this firm in this run
+                stats["firms_skipped"] += 1
+                note(cif=cif, action="skip", reason=f"company: {exc}")
+                continue
         new = [j for j in jobs if j["url"] not in existing]
         if not new:
             continue
@@ -200,6 +288,8 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
         stats["firms_published"] += 1
         stats["jobs_sent"] += len(new)
         sleep(PAUSE / 2)
+    if companies and not preview:
+        comp_path.write_text(json.dumps(sorted(comp_done)), encoding="utf-8")
     note(action="summary", **stats)
     return stats
 
@@ -209,11 +299,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--state", required=True)
     ap.add_argument("--max-firms", type=int, default=None)
     ap.add_argument("--preview", action="store_true", help="do everything except the upload")
+    ap.add_argument("--no-companies", action="store_true", help="jobs only: do not create company documents")
     ap.add_argument("--jobs", default=None, help="jobs.jsonl (default: <state>/out/jobs.jsonl)")
     ap.add_argument("--ledger", default=None, help="folder for publish_state.json and publish_log.jsonl (default: the state folder)")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    stats = run(args.state, max_firms=args.max_firms, preview=args.preview, jobs_file=args.jobs, ledger=args.ledger)
+    stats = run(args.state, max_firms=args.max_firms, preview=args.preview, jobs_file=args.jobs, ledger=args.ledger,
+                 companies=not args.no_companies)
     print(json.dumps(stats), flush=True)
     return 0
 
