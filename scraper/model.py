@@ -6,6 +6,8 @@ ANOFM gives each CIF's public postings for free (no website needed).
 
 from __future__ import annotations
 
+import json
+import os
 import re
 import unicodedata
 from datetime import datetime, timezone
@@ -27,6 +29,20 @@ ROMANIAN_CITIES = [
 _CITY_SET = {c.lower() for c in ROMANIAN_CITIES}
 
 
+def _load_localities() -> list[str]:
+    """All Romanian place names (GeoNames RO, CC BY 4.0, see data/NOTICE.md); empty list if the file is missing."""
+    path = os.path.join(os.path.dirname(__file__), "data", "ro_localities.json")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return [n for n in json.load(fh) if isinstance(n, str)]
+    except (OSError, ValueError):
+        return []
+
+
+_LOCALITIES = _load_localities()
+_LOCALITY_SET = {n.lower() for n in _LOCALITIES}
+
+
 def pad_cif(cif) -> str:
     """CIF as the 8-digit zero-padded string the job model expects."""
     return str(cif).zfill(8)
@@ -39,7 +55,7 @@ def validate_ro_locations(locations: list[str] | None) -> list[str]:
         lower = (loc or "").lower().strip()
         if lower in ("romania", "românia"):
             valid.append("România")
-        elif lower in _CITY_SET:
+        elif lower in _CITY_SET or lower in _LOCALITY_SET:
             valid.append(loc.strip())
     return valid or ["România"]
 
@@ -64,7 +80,7 @@ def iso_z(dt: datetime) -> str:
 def to_job_model(raw: dict, cif, company: str, now: datetime | None = None) -> dict:
     """``raw`` = {url,title,location?,workmode?,expirationdate?}. None-valued keys are dropped."""
     job = {
-        "url": raw["url"], "title": raw["title"], "company": company, "cif": pad_cif(cif),
+        "url": raw["url"], "title": raw["title"], "company": (company or "").strip().upper(), "cif": pad_cif(cif),
         "location": validate_ro_locations(raw.get("location")),
         "workmode": normalize_workmode(raw.get("workmode")),
         "expirationdate": raw.get("expirationdate") or None,
@@ -104,6 +120,10 @@ def best_city(parts: list[str]) -> str:
     if not _FOLDED_CITIES:
         for c in ROMANIAN_CITIES:
             _FOLDED_CITIES.setdefault(_fold(c), c)
+        for c in _LOCALITIES:
+            key = _fold(c)
+            if key not in _FOLDED_CITIES or (_FOLDED_CITIES[key].isascii() and not c.isascii()):
+                _FOLDED_CITIES[key] = c
     for part in reversed([p for p in parts if p]):
         if part.strip().lower() in _CITY_SET:  # already an accepted spelling: use the list's own casing
             return _AS_LISTED[part.strip().lower()]

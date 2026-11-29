@@ -17,7 +17,7 @@ def test_workmode_and_iso_z():
 def test_job_model_drops_none_and_pads_cif():
     now = datetime(2026, 1, 2, tzinfo=timezone.utc)
     j = M.to_job_model({"url": "https://a/1", "title": "Dev", "location": ["Iasi"]}, "2816464", "Dedeman", now)
-    assert j == {"url": "https://a/1", "title": "Dev", "company": "Dedeman", "cif": "02816464", "location": ["Iasi"],
+    assert j == {"url": "https://a/1", "title": "Dev", "company": "DEDEMAN", "cif": "02816464", "location": ["Iasi"],
                  "date": "2026-01-02T00:00:00.000Z", "status": "scraped"}
 
 
