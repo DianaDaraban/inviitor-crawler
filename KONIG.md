@@ -142,3 +142,18 @@ Ramas: endpoint Solr + schema job (Sebi), sursa de joburi (ATS + JobPosting + pa
   2.622 firme descoperite, 496 trecute de ANAF, 2 verificate la salariati.
 
 Neverificat live: formele Workable/Recruitee/SmartRecruiters/Personio; sursa de `website`; endpointul real peViitor.
+
+## Publicare in peViitor (2026-11-29, `scraper/go_live.py`)
+
+Din 2026-11-29 Konig scrie joburile in peViitor (nu mai e doar dry-run pentru joburi). Repo-ul e in organizatia `peviitor-scrapers`.
+- Cum: `python -m scraper.go_live --state <state> --ledger <folder>` (in Actions: pasul „Publish to peViitor" din `konig-run.yml`, la fiecare felie).
+  Foloseste `api.upsert_jobs` (POST /v1/scraper/jobs/upload/, fara cheie, ca scraperele Brewtality).
+- Curatare la standard: company MAJUSCULE, CIF pe 8 cifre, locatia = localitate romaneasca exacta cu diacritice cu virgula (altfel `Romania`),
+  workmode doar remote/on-site/hybrid, un job per URL, titlu fara HTML si max 200 caractere.
+- Protectii (firma sarita si scrisa in log, nu se trimite nimic): are scraper in flota sau rezervare activa (lista din repo-ul evidentei; daca nu se
+  poate citi, nu se publica nimic); peViitor are deja joburi pentru CIF cu URL-uri care nu sunt ale lui Konig; interogarea API pica.
+  API-ul raspunde 404 „No jobs for CIF" pentru o firma fara joburi: asta inseamna firma libera.
+- Evidenta: branch-ul `publish-state` (publish_state.json = ce s-a publicat, publish_log.jsonl = fiecare trimitere).
+- Oprire: variabila de repo `KONIG_PUBLISH=false` (opreste doar publicarea) sau `KONIG_PAUSE=true` (opreste tot).
+- Nu publica documente de companie (`send_company`): doar joburi. Joburile disparute de pe site nu sunt sterse de Konig.
+- Neacoperit: titlurile ALL UPPER (49%, decizie pendinte cu Ale) raman cum sunt pe site.

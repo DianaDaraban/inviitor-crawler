@@ -1,0 +1,222 @@
+"""Publish Konig's jobs to peViitor (api.peviitor.ro), with guards.
+
+    python -m scraper.go_live --state state_repo [--max-firms N] [--preview]
+
+Uses ``api.upsert_jobs`` (POST /v1/scraper/jobs/upload/, no key, like the Brewtality scrapers).
+What it publishes: ``out/jobs.jsonl`` from the run state, cleaned to the peViitor standard
+(company in capitals, 8-digit CIF, location = exact Romanian locality with comma diacritics or ``Romania``,
+workmode only remote/on-site/hybrid, one job per URL, title without HTML and at most 200 characters).
+
+Guards (a firm that fails one is skipped and written to the log, nothing is sent for it):
+- the firm has a scraper in the fleet, or somebody reserved it (``evidenta_firme_peviitor.csv`` of the evidence repo);
+  if that list cannot be read, nothing is published;
+- peViitor already holds jobs for the CIF whose URL is not one Konig published earlier (another scraper owns the firm);
+- the API query for the firm fails.
+
+Every upload is a line in ``publish_log.jsonl`` (the ledger folder, default the state dir); ``publish_state.json`` remembers what was published,
+so a second run sends only what is new and never touches a firm it does not own.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import io
+import json
+import logging
+import re
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import urlparse
+
+import requests
+
+from . import api, model
+from .validate import validate_job
+
+log = logging.getLogger("scraper.go_live")
+
+EVIDENCE_CSV = "https://raw.githubusercontent.com/peviitor-scrapers/peviitor-evidenta/main/data/evidenta_firme_peviitor.csv"
+BATCH = 50          # jobs per upload
+PAUSE = 1.0         # seconds between calls (the Solr runs on a small board)
+WORKMODES = {"remote", "on-site", "hybrid"}
+ROMANIA = "România"
+_CANON: dict[str, str] = {}
+_BUCHAREST = re.compile(r"^bucuresti(\s+(sect(or|\.)?|sector)\s*\d)?$")
+
+
+def _canon_map() -> dict[str, str]:
+    if not _CANON:
+        for name in list(model._LOCALITIES) + list(model.ROMANIAN_CITIES):
+            key = model._fold(name)
+            if key not in _CANON or model._spelling_score(name) > model._spelling_score(_CANON[key]):
+                _CANON[key] = name
+    return _CANON
+
+
+def canonical_location(loc: str) -> str | None:
+    """Standard spelling of a Romanian locality, or None when it is not one."""
+    key = model._fold(loc)
+    if not key:
+        return None
+    if key == "romania":
+        return ROMANIA
+    if _BUCHAREST.match(key):
+        return _canon_map().get("bucuresti", "București")
+    for prefix in model._PREFIXES:
+        if key.startswith(prefix):
+            key = key[len(prefix):]
+            break
+    return _canon_map().get(key)
+
+
+def clean_job(raw: dict) -> dict | None:
+    """One raw Konig job -> job in the peViitor standard, or None when it cannot be made valid."""
+    try:
+        locs: list[str] = []
+        for loc in raw.get("location") or []:
+            c = canonical_location(str(loc))
+            if c and c not in locs:
+                locs.append(c)
+        locs = [x for x in locs if x != ROMANIA] or [ROMANIA]
+        title = re.sub(r"\s+", " ", str(raw["title"])).strip()
+        wm = str(raw.get("workmode") or "").strip().lower()
+        job = model.to_job_model(
+            {"url": str(raw["url"]).strip(), "title": title, "location": locs,
+             "workmode": wm if wm in WORKMODES else None,
+             "expirationdate": raw.get("expirationdate")},
+            raw["cif"], raw["company"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    job["location"] = locs
+    ok, _ = validate_job(job)
+    if not ok or urlparse(job["url"]).scheme not in ("http", "https"):
+        return None
+    if not (job["cif"].isdigit() and len(job["cif"]) == 8) or not job["company"]:
+        return None
+    return job
+
+
+def load_jobs(path: Path) -> dict[str, list[dict]]:
+    """Cleaned jobs grouped by CIF, one per URL."""
+    by_cif: dict[str, dict[str, dict]] = {}
+    dropped = 0
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            raw = json.loads(line)
+        except ValueError:
+            continue
+        job = clean_job(raw)
+        if job is None:
+            dropped += 1
+            continue
+        by_cif.setdefault(job["cif"], {}).setdefault(job["url"], job)
+    log.info("jobs cleaned: %d firms, %d dropped as invalid", len(by_cif), dropped)
+    return {cif: list(d.values()) for cif, d in by_cif.items()}
+
+
+def blocked_cifs() -> dict[str, str]:
+    """CIF (8 digits) -> reason, for firms that have a fleet scraper or an active reservation. Raises when unreadable."""
+    r = requests.get(EVIDENCE_CSV, timeout=30)
+    r.raise_for_status()
+    out: dict[str, str] = {}
+    for row in csv.DictReader(io.StringIO(r.content.decode("utf-8-sig"))):
+        cif = (row.get("cif") or "").strip().zfill(8)
+        if (row.get("scraper_repo") or "").strip():
+            out[cif] = "has a scraper in the fleet"
+        elif (row.get("stare_alocare") or "").strip() in ("rezervat", "in_lucru"):
+            out[cif] = "reserved for a scraper"
+    if not out:
+        raise RuntimeError("evidence list is empty: refusing to publish")
+    return out
+
+
+def _load(path: Path, default):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return default
+
+
+def existing_jobs(cif: str) -> dict:
+    """Jobs peViitor holds for a CIF. The API answers 404 'No jobs for CIF ...' for a firm without jobs: that is empty,
+    not an error. Any other failure raises (the firm is then skipped)."""
+    try:
+        return api.query_solr(cif)
+    except RuntimeError as exc:
+        if "404" in str(exc) and "No jobs for CIF" in str(exc):
+            return {"numFound": 0, "docs": []}
+        raise
+
+
+def run(state: str | Path, *, max_firms: int | None = None, preview: bool = False, jobs_file: str | None = None,
+        blocked: dict[str, str] | None = None, ledger: str | Path | None = None, query=existing_jobs, upload=api.upsert_jobs, sleep=time.sleep) -> dict:
+    st = Path(state)
+    jobs_by_cif = load_jobs(Path(jobs_file) if jobs_file else st / "out" / "jobs.jsonl")
+    blocked = blocked_cifs() if blocked is None else blocked
+    led = Path(ledger) if ledger else st
+    led.mkdir(parents=True, exist_ok=True)
+    pub_path, log_path = led / "publish_state.json", led / "publish_log.jsonl"
+    published: dict[str, list[str]] = _load(pub_path, {})
+    stats = {"firms_seen": len(jobs_by_cif), "firms_published": 0, "firms_skipped": 0, "jobs_sent": 0, "preview": preview}
+
+    def note(**kw):
+        kw["at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        with log_path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(kw, ensure_ascii=False) + "\n")
+
+    for cif, jobs in sorted(jobs_by_cif.items()):
+        if max_firms is not None and stats["firms_published"] >= max_firms:
+            break
+        if cif in blocked:
+            stats["firms_skipped"] += 1
+            note(cif=cif, action="skip", reason=blocked[cif])
+            continue
+        try:
+            existing = {d.get("url") for d in query(cif)["docs"] if d.get("url")}
+        except Exception as exc:  # the API could not tell us: do not write for this firm
+            stats["firms_skipped"] += 1
+            note(cif=cif, action="skip", reason=f"query failed: {exc}")
+            continue
+        foreign = existing - set(published.get(cif, []))
+        if foreign:
+            stats["firms_skipped"] += 1
+            note(cif=cif, action="skip", reason=f"peViitor already has {len(foreign)} job(s) of another scraper")
+            continue
+        new = [j for j in jobs if j["url"] not in existing]
+        if not new:
+            continue
+        if preview:
+            note(cif=cif, action="preview", jobs=len(new))
+        else:
+            for i in range(0, len(new), BATCH):
+                chunk = new[i:i + BATCH]
+                upload(chunk)
+                published.setdefault(cif, []).extend(j["url"] for j in chunk)
+                note(cif=cif, company=chunk[0]["company"], action="upload", jobs=len(chunk), urls=[j["url"] for j in chunk])
+                pub_path.write_text(json.dumps(published), encoding="utf-8")
+                sleep(PAUSE)
+        stats["firms_published"] += 1
+        stats["jobs_sent"] += len(new)
+        sleep(PAUSE / 2)
+    note(action="summary", **stats)
+    return stats
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="publish Konig jobs to peViitor (guarded)")
+    ap.add_argument("--state", required=True)
+    ap.add_argument("--max-firms", type=int, default=None)
+    ap.add_argument("--preview", action="store_true", help="do everything except the upload")
+    ap.add_argument("--jobs", default=None, help="jobs.jsonl (default: <state>/out/jobs.jsonl)")
+    ap.add_argument("--ledger", default=None, help="folder for publish_state.json and publish_log.jsonl (default: the state folder)")
+    args = ap.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    stats = run(args.state, max_firms=args.max_firms, preview=args.preview, jobs_file=args.jobs, ledger=args.ledger)
+    print(json.dumps(stats), flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

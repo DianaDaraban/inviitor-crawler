@@ -78,6 +78,21 @@ jobs:
         if: steps.gate.outputs.go == 'true' && steps.cycle.outputs.skip != 'true'
         run: python -m scraper.actions_run --state state_repo --minutes "${{ inputs.minutes || '330' }}" ${{ steps.cycle.outputs.flag }}
 
+      - name: Publish to peViitor (go_live)
+        # Sends the jobs found so far to api.peviitor.ro, after cleaning them to the standard and skipping firms that
+        # have a scraper, a reservation or jobs of another scraper. Switch off: repo variable KONIG_PUBLISH=false.
+        # The ledger (what was published) lives on its own branch `publish-state`; the log is in publish_log.jsonl there.
+        if: always() && steps.gate.outputs.go == 'true' && steps.cycle.outputs.skip != 'true' && vars.KONIG_PUBLISH != 'false'
+        continue-on-error: true
+        run: |
+          url="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          git clone -q --depth 1 --branch publish-state "$url" pub_repo 2>/dev/null || { mkdir pub_repo; git -C pub_repo init -q -b publish-state; git -C pub_repo remote add origin "$url"; }
+          python -m scraper.go_live --state state_repo --ledger pub_repo
+          cd pub_repo
+          git config user.name "konig-bot"; git config user.email "konig-bot@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || { git commit -q -m "publish $(date -u +%FT%TZ)"; git push -q origin publish-state; }
+
       - name: Save state
         if: always() && steps.gate.outputs.go == 'true' && steps.cycle.outputs.skip != 'true'
         run: |
