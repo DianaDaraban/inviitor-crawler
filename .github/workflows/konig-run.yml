@@ -4,12 +4,22 @@ name: König run (dry-run, resumable)
 # DRY-RUN: writes only to the `run-state` branch of THIS repo. Nothing is sent to peViitor / inviitor / any database.
 # Pause: set repo variable KONIG_PAUSE=true (Settings > Secrets and variables > Actions > Variables) or add a file STOP to run-state.
 
+# CONTINUOUS: every Monday a scheduled run starts a NEW pass over all firms, but only if the previous pass has finished
+# (a pass takes about 5 days of chained slices). While a pass is still running, the scheduled run does nothing.
+# The finished pass is kept in `prev/` on the run-state branch (the last one only).
+
 on:
+  schedule:
+    - cron: '23 3 * * 1'
   workflow_dispatch:
     inputs:
       minutes:
         description: 'Minutes of work in this slice (max 340)'
         default: '330'
+      new_cycle:
+        description: 'Start a new pass over all firms now (only if the previous pass has finished)'
+        type: boolean
+        default: false
 
 concurrency:
   group: konig-run
@@ -48,13 +58,28 @@ jobs:
           git clone --depth 1 --branch run-state "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" state_repo \
             || { echo "::error::branch run-state does not exist: seed it first (tools/seed_run_state.ps1)"; exit 1; }
 
+      - name: Cycle check (scheduled runs only)
+        id: cycle
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          flag=""
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.new_cycle }}" = "true" ]; then
+            if [ "$(python -c "import json;print(json.load(open('state_repo/run_summary.json')).get('finished') is True)")" = "True" ]; then
+              flag="--new-cycle"
+            else
+              echo "A pass is still running: nothing to do."
+              if [ "${{ github.event_name }}" = "schedule" ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; fi
+            fi
+          fi
+          echo "flag=$flag" >> "$GITHUB_OUTPUT"
+
       - name: Work
         id: work
-        if: steps.gate.outputs.go == 'true'
-        run: python -m scraper.actions_run --state state_repo --minutes "${{ inputs.minutes || '330' }}"
+        if: steps.gate.outputs.go == 'true' && steps.cycle.outputs.skip != 'true'
+        run: python -m scraper.actions_run --state state_repo --minutes "${{ inputs.minutes || '330' }}" ${{ steps.cycle.outputs.flag }}
 
       - name: Save state
-        if: always() && steps.gate.outputs.go == 'true'
+        if: always() && steps.gate.outputs.go == 'true' && steps.cycle.outputs.skip != 'true'
         run: |
           cd state_repo
           printf 'firms_active.jsonl\ncache/\n*.tmp\n' > .gitignore
@@ -65,7 +90,7 @@ jobs:
           git push -q --force origin snapshot:run-state
 
       - name: Next slice
-        if: always() && steps.gate.outputs.go == 'true' && steps.work.outputs.finished == 'false' && steps.work.outputs.failed == 'false'
+        if: always() && steps.gate.outputs.go == 'true' && steps.cycle.outputs.skip != 'true' && steps.work.outputs.finished == 'false' && steps.work.outputs.failed == 'false'
         run: |
           if [ "$(gh variable get KONIG_PAUSE 2>/dev/null)" = "true" ]; then echo "paused"; exit 0; fi
           gh workflow run konig-run.yml --ref "${{ github.ref_name }}" -f minutes=330

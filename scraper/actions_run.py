@@ -128,6 +128,35 @@ def default_commands(state: Path) -> tuple[list[str], list[str]]:
     return bridge, jobs
 
 
+def new_cycle(state: str | Path) -> dict:
+    """Start a new pass over all firms: the results of the finished pass move to ``prev/`` (only the last one is kept),
+    ``docs.jsonl`` / ``docs_site.jsonl`` / ``out/`` start empty, the run counter restarts and ``cycle`` goes up by one.
+    The list of firms (``firms_active.jsonl.gz``) and ``recipes/`` stay. Does nothing on a pass that has not finished."""
+    st = Path(state)
+    try:
+        done = json.loads((st / "run_summary.json").read_text(encoding="utf-8")).get("finished") is True
+    except (OSError, ValueError):
+        done = False
+    if not done:
+        return {"started": False, "reason": "previous pass not finished"}
+    prev = st / "prev"
+    if prev.exists():
+        shutil.rmtree(prev)
+    prev.mkdir()
+    for name in ("docs.jsonl", "docs_site.jsonl", "run_summary.json"):
+        if (st / name).exists():
+            shutil.move(str(st / name), str(prev / name))
+    if (st / "out").exists():
+        shutil.move(str(st / "out"), str(prev / "out"))
+    try:
+        log = json.loads((st / "run_log.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        log = {}
+    log = {"runs": 0, "cycle": int(log.get("cycle", 1)) + 1, "cycle_started": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    (st / "run_log.json").write_text(json.dumps(log), encoding="utf-8")
+    return {"started": True, "cycle": log["cycle"]}
+
+
 def run(state: str | Path, minutes: float, *, bridge_cmd: list[str] | None = None, jobs_cmd: list[str] | None = None,
         max_runs: int = 40, safety: float = SAFETY_SECONDS, pass_every: float = PASS_EVERY, poll: float = 1.0,
         spawn=subprocess.Popen, clock: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep) -> dict:
@@ -207,7 +236,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--state", required=True)
     ap.add_argument("--minutes", type=float, default=330)
     ap.add_argument("--max-runs", type=int, default=40, help="stop continuing after this many runs (safety net)")
+    ap.add_argument("--new-cycle", action="store_true", help="start a new pass over all firms if the previous one finished")
     args = ap.parse_args(argv)
+    if args.new_cycle:
+        print(json.dumps(new_cycle(args.state)), flush=True)
     res = run(args.state, args.minutes, max_runs=args.max_runs)
     Path(args.state, "run_summary.json").write_text(json.dumps(res, indent=2, ensure_ascii=False), encoding="utf-8")
     print(json.dumps(res, indent=2, ensure_ascii=False), flush=True)
