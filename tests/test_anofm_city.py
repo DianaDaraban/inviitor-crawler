@@ -32,3 +32,9 @@ def test_parse_anofm_uses_the_best_city():
     row = {"id": "1", "occupation": "X", "address_locality_name": "Municipiul București > MUNICIPIUL BUCURESTI > BUCURESTI SECT 1"}
     job = M.parse_anofm({"rows": [row]})[0]
     assert job["location"][0].lower().startswith("bucure")
+
+
+def test_best_city_prefers_comma_below_spelling():
+    # ANOFM sends cedilla (s-cedilla) forms; Solr/standard wants comma-below
+    assert M.best_city(["Comuna Başcov"]) == "Bașcov"
+    assert M._spelling_score("Bașcov") > M._spelling_score("Başcov") > M._spelling_score("Bascov")

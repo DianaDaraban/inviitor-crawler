@@ -108,6 +108,16 @@ _FOLDED_CITIES = {}
 _AS_LISTED = {c.lower(): c for c in ROMANIAN_CITIES}
 
 
+_COMMA_BELOW = "".join(chr(c) for c in (0x218, 0x219, 0x21a, 0x21b))  # correct Romanian s/t with comma below
+
+
+def _spelling_score(name: str) -> int:
+    """Prefer the standard spelling (comma-below diacritics) over cedilla or ASCII variants of the same place."""
+    if any(ch in _COMMA_BELOW for ch in name):
+        return 2
+    return 0 if name.isascii() else 1
+
+
 def _fold(text: str) -> str:
     return re.sub(r"\s+", " ", unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode().lower()).strip()
 
@@ -122,7 +132,7 @@ def best_city(parts: list[str]) -> str:
             _FOLDED_CITIES.setdefault(_fold(c), c)
         for c in _LOCALITIES:
             key = _fold(c)
-            if key not in _FOLDED_CITIES or (_FOLDED_CITIES[key].isascii() and not c.isascii()):
+            if key not in _FOLDED_CITIES or _spelling_score(c) > _spelling_score(_FOLDED_CITIES[key]):
                 _FOLDED_CITIES[key] = c
     for part in reversed([p for p in parts if p]):
         if part.strip().lower() in _CITY_SET:  # already an accepted spelling: use the list's own casing
