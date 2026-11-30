@@ -1,0 +1,75 @@
+name: ANAF lunar
+
+# Re-verifica la ANAF, o data pe luna, toate firmele din evidenta (stare, forma juridica, CAEN, denumire, adresa).
+# Rezultatul sta pe branch-ul `anaf-state` (screened.jsonl.gz) si e folosit de evidenta (scripts/konig_refresh.py), care
+# muta firmele radiate/inactive in "invalide" si le readuce pe cele reactivate.
+# Reluabil: daca nu termina intr-o felie, porneste singur urmatoarea. Test: Run workflow cu limit=300.
+
+on:
+  schedule:
+    - cron: '11 1 1 * *'
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: 'Minutes of work in this slice (max 340)'
+        default: '330'
+      limit:
+        description: 'Test: re-check only the first N firms (0 = all)'
+        default: '0'
+
+concurrency:
+  group: anaf-lunar
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  slice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      GH_TOKEN: ${{ github.token }}
+      MINUTES: ${{ inputs.minutes || '330' }}
+      LIMIT: ${{ inputs.limit || '0' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install
+        run: pip install -r requirements.txt
+
+      - name: Firm list (evidence repo)
+        run: git clone -q --depth 1 https://github.com/peviitor-scrapers/peviitor-evidenta.git evidenta
+
+      - name: Restore state (branch anaf-state)
+        run: |
+          git clone -q --depth 1 --branch anaf-state "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" anaf_state 2>/dev/null \
+            || { mkdir anaf_state; echo "no anaf-state yet: starting a new pass"; }
+
+      - name: Re-screen
+        id: work
+        run: |
+          limit_arg=""
+          if [ "$LIMIT" != "0" ]; then limit_arg="--limit $LIMIT"; fi
+          python tools/anaf_rescreen.py --cifs-dir evidenta/data/konig --state anaf_state --budget $((MINUTES * 60 - 600)) $limit_arg
+
+      - name: Save state
+        if: always()
+        run: |
+          cd anaf_state
+          rm -rf .git
+          git init -q -b snapshot
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          git config user.name "konig-bot"; git config user.email "konig-bot@users.noreply.github.com"
+          git add -A
+          git commit -q -m "anaf state $(date -u +%FT%TZ)"
+          git push -q --force origin snapshot:anaf-state
+
+      - name: Next slice
+        if: steps.work.outputs.finished == 'false' && steps.work.outputs.aborted == 'false' && env.LIMIT == '0'
+        run: gh workflow run anaf-lunar.yml --ref "${{ github.ref_name }}" -f minutes=330
