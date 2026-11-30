@@ -42,3 +42,14 @@ def test_build_makes_jobs_and_firms_with_county(tmp_path):
     assert firms[1][2] == "Sibiu" and firms[1][6] == 1
     jobs = json.loads((out / "jobs.json").read_text(encoding="utf-8"))["rows"]
     assert jobs[0][1] == "ACME SRL" and jobs[0][7] == "Sibiu" and jobs[0][6] == "2026-11-19"
+
+
+def test_effective_state_uses_prev_while_cycle_unfinished(tmp_path):
+    from tools import site_data
+    (tmp_path / "prev" / "out").mkdir(parents=True)
+    (tmp_path / "prev" / "docs_site.jsonl").write_text("", encoding="utf-8")
+    (tmp_path / "prev" / "out" / "jobs.jsonl").write_text("", encoding="utf-8")
+    (tmp_path / "run_summary.json").write_text('{"finished": false}', encoding="utf-8")
+    assert site_data.effective_state(tmp_path) == tmp_path / "prev"
+    (tmp_path / "run_summary.json").write_text('{"finished": true}', encoding="utf-8")
+    assert site_data.effective_state(tmp_path) == tmp_path

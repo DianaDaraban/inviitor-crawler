@@ -64,7 +64,21 @@ def _int(value) -> int | None:
         return None
 
 
+def effective_state(state: Path) -> Path:
+    """The site shows the last *finished* pass: while a new cycle is still running (it starts from zero),
+    state/prev holds the complete previous pass."""
+    try:
+        finished = json.loads((state / "run_summary.json").read_text(encoding="utf-8")).get("finished")
+    except (OSError, ValueError):
+        finished = True
+    prev = state / "prev"
+    if finished is False and (prev / "docs_site.jsonl").exists() and (prev / "out" / "jobs.jsonl").exists():
+        return prev
+    return state
+
+
 def build(state: Path, konig_dir: Path, out: Path) -> dict:
+    state = effective_state(state)
     jobs_by_cif = go_live.load_jobs(state / "out" / "jobs.jsonl")
     # the day Konig found each ad (the cleaned job carries the cleaning day, which would always read "today")
     found_on: dict[str, str] = {}
