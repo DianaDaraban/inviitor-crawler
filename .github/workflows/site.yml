@@ -2,7 +2,7 @@ name: site
 
 on:
   schedule:
-    - cron: "41 4 * * *"
+    - cron: "41 */3 * * *"   # la 3 ore: cron-ul GitHub mai sare rulari
   workflow_dispatch:
   push:
     branches: [main]

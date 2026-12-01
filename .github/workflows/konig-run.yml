@@ -4,13 +4,15 @@ name: König run (dry-run, resumable)
 # DRY-RUN: writes only to the `run-state` branch of THIS repo. Nothing is sent to peViitor / inviitor / any database.
 # Pause: set repo variable KONIG_PAUSE=true (Settings > Secrets and variables > Actions > Variables) or add a file STOP to run-state.
 
-# CONTINUOUS: every Monday a scheduled run starts a NEW pass over all firms, but only if the previous pass has finished
-# (a pass takes about 5 days of chained slices). While a pass is still running, the scheduled run does nothing.
+# CONTINUOUS: a scheduled run (hourly; GitHub often skips some) starts a NEW pass over all firms as soon as the previous
+# pass has finished (a pass takes about 5 days of chained slices). While a pass is still running, a scheduled run just
+# resumes work as one more slice (the concurrency group keeps a single pending run, so the chain never doubles); that
+# is what repairs a chain that broke.
 # The finished pass is kept in `prev/` on the run-state branch (the last one only).
 
 on:
   schedule:
-    - cron: '23 3 * * 1'
+    - cron: '23 * * * *'   # orar: porneste trecerea noua imediat ce cea veche s-a terminat si reia lantul daca s-a rupt
   workflow_dispatch:
     inputs:
       minutes:
@@ -67,8 +69,7 @@ jobs:
             if [ "$(python -c "import json;print(json.load(open('state_repo/run_summary.json')).get('finished') is True)")" = "True" ]; then
               flag="--new-cycle"
             else
-              echo "A pass is still running: nothing to do."
-              if [ "${{ github.event_name }}" = "schedule" ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; fi
+              echo "A pass is still running: this run continues it as a slice."
             fi
           fi
           echo "flag=$flag" >> "$GITHUB_OUTPUT"

@@ -4,10 +4,12 @@ name: ANAF lunar
 # Rezultatul sta pe branch-ul `anaf-state` (screened.jsonl.gz) si e folosit de evidenta (scripts/konig_refresh.py), care
 # muta firmele radiate/inactive in "invalide" si le readuce pe cele reactivate.
 # Reluabil: daca nu termina intr-o felie, porneste singur urmatoarea. Test: Run workflow cu limit=300.
+# Auto-reparare: cron-ul ruleaza orar; job-ul `guard` hotaraste daca mai e de lucru (luna asta nu e terminata,
+# iar o trecere oprita de ANAF asteapta 6 h inainte sa reia). Daca lantul de felii s-a rupt, il reia cron-ul.
 
 on:
   schedule:
-    - cron: '11 1 1 * *'
+    - cron: '11 * * * *'   # orar: GitHub sare des rulari; garda de mai jos iese in cateva secunde cand nu e nimic de facut
   workflow_dispatch:
     inputs:
       minutes:
@@ -26,7 +28,31 @@ permissions:
   actions: write
 
 jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      todo: ${{ steps.need.outputs.todo }}
+    steps:
+      - name: Mai e nevoie de o trecere?
+        id: need
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ]; then echo "todo=true" >> "$GITHUB_OUTPUT"; echo "manual/push: ruleaza"; exit 0; fi
+          mon=$(date -u +%Y-%m-01)
+          s=$(curl -fsS "https://raw.githubusercontent.com/${{ github.repository }}/anaf-state/anaf_summary.json" 2>/dev/null || echo "")
+          if [ -z "$s" ]; then echo "todo=true" >> "$GITHUB_OUTPUT"; echo "fara stare: ruleaza"; exit 0; fi
+          since=$(echo "$s" | jq -r '.since // ""'); fin=$(echo "$s" | jq -r '.finished // false')
+          abo=$(echo "$s" | jq -r '.aborted // false'); upd=$(echo "$s" | jq -r '.updated // ""')
+          if [ "$since" = "$mon" ] && [ "$fin" = "true" ]; then echo "todo=false" >> "$GITHUB_OUTPUT"; echo "trecerea din $mon e terminata"; exit 0; fi
+          if [ "$since" = "$mon" ] && [ "$abo" = "true" ]; then
+            age=$(( ( $(date -u +%s) - $(date -u -d "${upd% UTC}" +%s 2>/dev/null || echo 0) ) / 3600 ))
+            if [ "$age" -lt 6 ]; then echo "todo=false" >> "$GITHUB_OUTPUT"; echo "ANAF a oprit trecerea acum ${age} h: astept 6 h"; exit 0; fi
+          fi
+          echo "todo=true" >> "$GITHUB_OUTPUT"; echo "trecerea lunii $mon nu e terminata (since=$since): ruleaza"
+
   slice:
+    needs: guard
+    if: needs.guard.outputs.todo == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 355
     env:
