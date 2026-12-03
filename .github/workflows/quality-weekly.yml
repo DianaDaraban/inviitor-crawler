@@ -1,0 +1,35 @@
+name: inviitor-crawler weekly quality report
+
+# Once a week: how many jobs were sent, purged, closed and why, plus alerts. Read it in the run summary.
+# Manual check that no script can do: take 50 random published jobs and count how many are real (target >= 98%).
+
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      days:
+        description: 'Days to cover'
+        default: '7'
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fetch ledger and crawl state
+        run: |
+          url="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          git clone -q --depth 1 --branch publish-state "$url" pub_repo
+          git clone -q --depth 1 --branch run-state "$url" state_repo || true
+      - name: Report
+        run: python tools/quality_report.py --ledger pub_repo --state state_repo --days "${{ inputs.days || '7' }}"

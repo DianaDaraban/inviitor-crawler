@@ -37,7 +37,7 @@ from urllib.parse import urlparse
 
 import requests
 
-from . import anaf_batch, api, cleaning, model
+from . import anaf_batch, api, cleaning, model, safety
 from .company_doc import LEGACY_SCRAPER_FILES, build_company_doc, meets_conditions
 from .validate import validate_job
 
@@ -178,7 +178,7 @@ def _owners(by_cif: dict[str, dict[str, dict]]) -> dict[str, str]:
     return owners
 
 
-def load_jobs(path: Path, rejected: set[tuple[str, str]] | None = None, reasons: dict | None = None) -> dict[str, list[dict]]:
+def load_jobs(path: Path, rejected: set[tuple[str, str]] | None = None, reasons: dict | None = None, raws: dict | None = None) -> dict[str, list[dict]]:
     """Cleaned jobs grouped by CIF, one per URL. ``rejected`` (optional) collects the (cif, url) of every job the cleaning refused."""
     by_cif: dict[str, dict[str, dict]] = {}
     dropped = 0
@@ -196,6 +196,8 @@ def load_jobs(path: Path, rejected: set[tuple[str, str]] | None = None, reasons:
                     rejected.add(key)
                 if reasons is not None:
                     reasons[key] = why
+                if raws is not None:
+                    raws[key] = raw
             continue
         by_cif.setdefault(job["cif"], {}).setdefault(job["url"], job)
     owners = _owners(by_cif)
@@ -349,39 +351,91 @@ def repair_companies(ledger: str | Path, *, fetch=fetch_company, anaf=None, put_
 def run(state: str | Path, *, max_firms: int | None = None, preview: bool = False, jobs_file: str | None = None,
         blocked: dict[str, str] | None = None, ledger: str | Path | None = None, companies: bool = True, query=existing_jobs, upload=api.upsert_jobs,
         exists=company_exists, anaf=None, put_company=api.upsert_company, sleep=time.sleep,
-        purge: bool = False, refresh: bool = False, delete=api.delete_job_by_url) -> dict:
+        purge: bool = False, refresh: bool = False, delete=api.delete_job_by_url,
+        firm_rows: dict | None = None, check_live=None, env=None, run_id: str | None = None, caps: dict | None = None,
+        canary: int | None = None) -> dict:
     """``purge``: delete from peViitor the jobs inviitor-crawler published earlier that the cleaning now rejects (not jobs, abroad, ...).
     ``refresh``: re-send the jobs inviitor-crawler already published, so a better title / salary / work mode replaces the old record."""
     st = Path(state)
     rejected: set[tuple[str, str]] = set()
-    jobs_by_cif = load_jobs(Path(jobs_file) if jobs_file else st / "out" / "jobs.jsonl", rejected)
+    reasons: dict = {}
+    raws: dict = {}
+    jobs_by_cif = load_jobs(Path(jobs_file) if jobs_file else st / "out" / "jobs.jsonl", rejected, reasons, raws)
     blocked = blocked_cifs() if blocked is None else blocked
+    in_canary = (lambda c: not canary or int(c) % canary == 0)  # canary=20: only the firms whose CIF is a multiple of 20 (~5%)
+    jobs_by_cif = {c: j for c, j in jobs_by_cif.items() if in_canary(c)}
     led = Path(ledger) if ledger else st
     led.mkdir(parents=True, exist_ok=True)
     pub_path, log_path = led / "publish_state.json", led / "publish_log.jsonl"
     published: dict[str, list[str]] = _load(pub_path, {})
     comp_path = led / "companies_state.json"
     comp_done: set[str] = set(_load(comp_path, []))
+    sw = safety.switches(env)
+    run_id = run_id or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    caps = {"upserts": safety.MAX_UPSERTS_PER_RUN, "new_firms": safety.MAX_NEW_FIRMS_PER_RUN, **(caps or {})}
+    history = safety.load_json(led / "firm_history.json", {})
+    payloads = safety.load_json(led / "payloads.json", {})
+    liveness = safety.load_json(led / "liveness.json", {})
+    archive_path = led / "deleted_jobs.jsonl"
+    alerts: list[dict] = []
     stats = {"firms_seen": len(jobs_by_cif), "firms_published": 0, "firms_skipped": 0, "jobs_sent": 0,
-             "companies_created": 0, "companies_existing": 0, "jobs_purged": 0, "preview": preview}
+             "companies_created": 0, "companies_existing": 0, "jobs_purged": 0, "firms_new": 0, "jobs_closed": 0, "preview": preview,
+             "run_id": run_id}
     websites = load_websites(st) if companies else {}
     recs: dict[str, dict] | None = None
 
     def note(**kw):
         kw["at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        kw["run_id"], kw["fv"] = run_id, safety.FILTER_VERSION
         with log_path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(kw, ensure_ascii=False) + "\n")
 
     stats["firms_excluded"] = 0
+
+    def alert(kind: str, **detail):
+        if any(a["type"] == kind and a.get("cif") == detail.get("cif") for a in alerts):
+            return
+        alerts.append({"type": kind, **detail})
+        note(action="alert", type=kind, **detail)
+
+    def save_ledgers():
+        if preview:
+            return
+        safety.save_json(led / "firm_history.json", history)
+        safety.save_json(led / "payloads.json", payloads)
+        safety.save_json(led / "liveness.json", liveness)
+        safety.save_json(led / "alerts.json", alerts)
+
+    def remove_job(cif: str, url: str, reason: str) -> None:
+        """Delete one job from peViitor after keeping its payload (restore.py can put it back)."""
+        safety.archive_deleted(archive_path, run_id, reason, cif, url, payloads.get(url) or raws.get((cif, url)))
+        delete(url)
+        payloads.pop(url, None)
+
+    if sw["publish"]:
+        note(action="paused", reason="KONIG_PAUSE_PUBLISH or KONIG_PUBLISH=false: nothing is written")
+        stats["paused"] = True
+        note(action="summary", **stats)
+        return stats
+    if sw["delete"] and purge:
+        note(action="delete-paused", reason="KONIG_PAUSE_DELETE: nothing is deleted")
+        purge = False
+    pub_set = {u for v in published.values() for u in v}
+    for jobs_of_firm in jobs_by_cif.values():  # the payload of what is live, kept for a rollback
+        for j in jobs_of_firm:
+            if j["url"] in pub_set:
+                payloads[j["url"]] = j
     if purge:  # only URLs inviitor-crawler itself published, and only those the cleaning rejects today
         total_pub = sum(len(v) for v in published.values())
-        total_bad = sum(1 for c, v in published.items() if c not in blocked for u in v if (c, u) in rejected)
+        total_bad = sum(1 for c, v in published.items() if c not in blocked and in_canary(c) for u in v if (c, u) in rejected)
         if total_bad > PURGE_MAX_SHARE * total_pub and total_bad > PURGE_MIN_GUARD:
             # a rule that suddenly rejects this much is more likely a bug than a clean-up: delete nothing, say so
             note(action="purge-aborted", would_delete=total_bad, published=total_pub)
             purge = False
     if purge:
         for cif, urls in sorted(published.items()):
+            if not in_canary(cif):
+                continue
             bad = [u for u in urls if (cif, u) in rejected and cif not in blocked]
             if bad and len(bad) == len(urls) and cif not in jobs_by_cif:
                 # every job the firm has is junk (not jobs / abroad): the firm is excluded, nothing more is sent for it
@@ -389,9 +443,9 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
                 note(cif=cif, action="firm-excluded", reason="no valid job left", jobs=len(bad))
             for u in bad:
                 if not preview:
-                    delete(u)
+                    remove_job(cif, u, "REJECTED:" + reasons.get((cif, u), ""))
                     sleep(PAUSE / 4)
-                note(cif=cif, action="preview-purge" if preview else "purge", url=u)
+                note(cif=cif, action="preview-purge" if preview else "purge", url=u, why=reasons.get((cif, u), ""))
             if bad and not preview:
                 published[cif] = [u for u in urls if u not in bad]
                 pub_path.write_text(json.dumps(published), encoding="utf-8")
@@ -443,9 +497,19 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
                 note(cif=cif, action="skip", reason=f"company: {exc}")
                 continue
         mine_urls = set(published.get(cif, []))
-        new = [j for j in jobs if j["url"] not in existing or (refresh and j["url"] in mine_urls)]
+        anomaly = safety.classify(len(jobs), history.get(cif, []))
+        if anomaly == "suspect_spike":  # 5x more than usual: probably a recipe that grabbed products or articles
+            alert("suspect_spike", cif=cif, company=jobs[0]["company"], jobs=len(jobs), history=history.get(cif, []))
+        new = [j for j in jobs if (j["url"] not in existing or (refresh and j["url"] in mine_urls))
+               and not (anomaly == "suspect_spike" and j["url"] not in mine_urls)]
         if not new:
             continue
+        if not preview and not mine_urls and stats["firms_new"] >= caps["new_firms"]:
+            alert("cap_new_firms", cap=caps["new_firms"])
+            continue
+        if not preview and stats["jobs_sent"] + len(new) > caps["upserts"]:
+            alert("cap_upserts", cap=caps["upserts"], sent=stats["jobs_sent"])
+            break
         if preview:
             note(cif=cif, action="preview", jobs=len(new))
         else:
@@ -454,16 +518,75 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
                 upload(chunk)
                 known = published.setdefault(cif, [])
                 known.extend(j["url"] for j in chunk if j["url"] not in known)
+                for j in chunk:
+                    payloads[j["url"]] = j
                 note(cif=cif, company=chunk[0]["company"], action="upload", jobs=len(chunk), urls=[j["url"] for j in chunk])
                 pub_path.write_text(json.dumps(published), encoding="utf-8")
                 sleep(PAUSE)
         stats["firms_published"] += 1
         stats["jobs_sent"] += len(new)
+        if not mine_urls:
+            stats["firms_new"] += 1
         sleep(PAUSE / 2)
     if companies and not preview:
         comp_path.write_text(json.dumps(sorted(comp_done)), encoding="utf-8")
+    if firm_rows is not None and not preview and not sw["delete"]:
+        stats["jobs_closed"] = _close_vanished(published, jobs_by_cif, firm_rows, blocked, rejected, history, liveness,
+                                               remove_job, alert, check_live, sleep, only=in_canary)
+        pub_path.write_text(json.dumps(published), encoding="utf-8")
+    if not preview:
+        for cif, jobs_now in jobs_by_cif.items():
+            if firm_rows is None or safety.healthy_firm_row(firm_rows.get(cif)):
+                safety.push_history(history, cif, len(jobs_now))
+        for cif in published:
+            if cif not in jobs_by_cif and firm_rows and safety.healthy_firm_row(firm_rows.get(cif)):
+                safety.push_history(history, cif, 0)
+    stats["alerts"] = len(alerts)
+    save_ledgers()
     note(action="summary", **stats)
     return stats
+
+
+def _close_vanished(published, jobs_by_cif, firm_rows, blocked, rejected, history, liveness, remove_job, alert, check_live,
+                    sleep, now=None, only=None) -> int:
+    """Retire published jobs that are gone. Absent from a healthy ATS answer = closed at once; any other firm: the dead link
+    (404/410) must be seen twice, 24 h apart. A firm under suspicion (zero jobs after having several) is left alone."""
+    now = now or datetime.now(timezone.utc)
+    closed = checks = 0
+    for cif, urls in sorted(published.items()):
+        row = firm_rows.get(cif)
+        if cif in blocked or not urls or row is None or not safety.healthy_firm_row(row) or (only and not only(cif)):
+            continue
+        current = {j["url"] for j in jobs_by_cif.get(cif, [])}
+        anomaly = safety.classify(len(current), history.get(cif, []))
+        if anomaly == "suspect_zero":
+            alert("suspect_zero", cif=cif, company=row.get("company"), history=history.get(cif, []))
+            continue
+        gone = safety.absent_from_ats(urls, current, row, anomaly)
+        removed = set()
+        for u in gone:
+            remove_job(cif, u, "ABSENT_FROM_ATS")
+            removed.add(u)
+        if check_live is not None and not safety.is_ats(row):
+            budget = int(safety.MAX_UNCERTAIN_DELETE_SHARE * len(urls))
+            for u in [x for x in urls if x not in current and (cif, x) not in rejected]:
+                if checks >= safety.MAX_LIVENESS_CHECKS:
+                    break
+                checks += 1
+                entry, drop = safety.liveness_verdict(liveness.get(u), check_live(u), now)
+                if entry is None:
+                    liveness.pop(u, None)
+                else:
+                    liveness[u] = entry
+                if drop and len(removed) < max(budget, 1):
+                    remove_job(cif, u, "DEAD_LINK")
+                    removed.add(u)
+                    liveness.pop(u, None)
+                sleep(0.2)
+        if removed:
+            published[cif] = [u for u in urls if u not in removed]
+            closed += len(removed)
+    return closed
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -476,6 +599,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--ledger", default=None, help="folder for publish_state.json and publish_log.jsonl (default: the state folder)")
     ap.add_argument("--no-purge", action="store_true", help="do not delete earlier published jobs that the cleaning now rejects (default: delete them on every run)")
     ap.add_argument("--purge-rejected", action="store_true", help="(kept for compatibility: purging is now the default)")
+    ap.add_argument("--max-upserts", type=int, default=None, help="cap on jobs sent in one run (default %d; raise it for a one-off --refresh)" % safety.MAX_UPSERTS_PER_RUN)
+    ap.add_argument("--max-new-firms", type=int, default=None, help="cap on firms published for the first time in one run (default %d)" % safety.MAX_NEW_FIRMS_PER_RUN)
+    ap.add_argument("--canary", type=int, default=None, metavar="N", help="work only on the firms whose CIF is a multiple of N (20 = about 5%%): try a filter change on a sample first")
+    ap.add_argument("--no-liveness", action="store_true", help="do not check the links of published jobs that vanished from the site")
     ap.add_argument("--refresh", action="store_true", help="re-send the jobs inviitor-crawler already published (better title / salary / work mode replace the old record)")
     ap.add_argument("--repair-companies", action="store_true", help="give the company documents inviitor-crawler created the workflow link as scraperFile, then stop")
     args = ap.parse_args(argv)
@@ -483,8 +610,18 @@ def main(argv: list[str] | None = None) -> int:
     if args.repair_companies:
         print(json.dumps(repair_companies(args.ledger or args.state, preview=args.preview)), flush=True)
         return 0
+    from .report import read_jsonl
+
+    rows_path = Path(args.state) / "out" / "jobs_by_firm.jsonl"
+    firm_rows = {str(r.get("cif", "")).zfill(8): r for r in read_jsonl(rows_path)} if rows_path.exists() and not args.jobs else None
+    check_live = None
+    if not args.no_liveness and not args.preview:
+        from .net import Net
+        check_live = Net(interval=2.0, retries=1, respect_robots=False).status
+    caps = {k: v for k, v in (("upserts", args.max_upserts), ("new_firms", args.max_new_firms)) if v is not None}
     stats = run(args.state, max_firms=args.max_firms, preview=args.preview, jobs_file=args.jobs, ledger=args.ledger,
-                 companies=not args.no_companies, purge=not args.no_purge, refresh=args.refresh)
+                 companies=not args.no_companies, purge=not args.no_purge, refresh=args.refresh,
+                 firm_rows=firm_rows, check_live=check_live, caps=caps, canary=args.canary)
     print(json.dumps(stats), flush=True)
     return 0
 

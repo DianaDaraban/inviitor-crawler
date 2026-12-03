@@ -22,6 +22,9 @@ on:
         description: 'Start a new pass over all firms now (only if the previous pass has finished)'
         type: boolean
         default: false
+      canary:
+        description: 'Publish step: work only on firms whose CIF is a multiple of N (20 = about 5%). Empty = all firms'
+        default: ''
 
 concurrency:
   group: crawler-run
@@ -30,6 +33,7 @@ concurrency:
 permissions:
   contents: write
   actions: write
+  issues: write
 
 jobs:
   slice:
@@ -89,16 +93,29 @@ jobs:
         # Sends the jobs found so far to api.peviitor.ro, after cleaning them to the standard and skipping firms that
         # have a scraper, a reservation or jobs of another scraper. Switch off: repo variable KONIG_PUBLISH=false.
         # The ledger (what was published) lives on its own branch `publish-state`; the log is in publish_log.jsonl there.
+        # Safety: KONIG_PAUSE_PUBLISH=true writes nothing; KONIG_PAUSE_DELETE=true deletes nothing (both are repo variables).
+        # Every change is archived in deleted_jobs.jsonl on publish-state; undo with `python -m scraper.restore`.
         if: always() && steps.gate.outputs.go == 'true' && steps.cycle.outputs.skip != 'true' && vars.KONIG_PUBLISH != 'false'
         continue-on-error: true
+        env:
+          KONIG_PAUSE_PUBLISH: ${{ vars.KONIG_PAUSE_PUBLISH }}
+          KONIG_PAUSE_DELETE: ${{ vars.KONIG_PAUSE_DELETE }}
+          KONIG_PUBLISH: ${{ vars.KONIG_PUBLISH }}
         run: |
           url="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
           git clone -q --depth 1 --branch publish-state "$url" pub_repo 2>/dev/null || { mkdir pub_repo; git -C pub_repo init -q -b publish-state; git -C pub_repo remote add origin "$url"; }
-          python -m scraper.go_live --state state_repo --ledger pub_repo
+          canary="${{ inputs.canary }}"
+          python -m scraper.go_live --state state_repo --ledger pub_repo ${canary:+--canary "$canary"}
           cd pub_repo
           git config user.name "crawler-bot"; git config user.email "crawler-bot@users.noreply.github.com"
           git add -A
           git diff --cached --quiet || { git commit -q -m "publish $(date -u +%FT%TZ)"; git push -q origin publish-state; }
+
+      - name: Alert issue
+        # Opens (or adds a comment to) ONE issue labelled crawler-alert when the publish run stopped something for safety.
+        if: always() && steps.gate.outputs.go == 'true' && steps.cycle.outputs.skip != 'true' && hashFiles('pub_repo/alerts.json') != ''
+        continue-on-error: true
+        run: python tools/alert_issue.py --alerts pub_repo/alerts.json --repo "${{ github.repository }}"
 
       - name: Save state
         if: always() && steps.gate.outputs.go == 'true' && steps.cycle.outputs.skip != 'true'
