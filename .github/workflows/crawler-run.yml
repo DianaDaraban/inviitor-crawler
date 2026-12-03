@@ -122,7 +122,6 @@ jobs:
           CRAWLER_PUBLISH: ${{ vars.CRAWLER_PUBLISH }}
           CRAWLER_QUALITY_GATE: ${{ vars.CRAWLER_QUALITY_GATE }}   # empty/reject (default) or strict: see CRAWLER.md
           CRAWLER_SANDBOX: ${{ vars.CRAWLER_SANDBOX }}                # true: read peViitor, never write (private copy)
-          CRAWLER_EVIDENCE_CSV: ${{ vars.CRAWLER_EVIDENCE_CSV }}      # path of a copy of the evidence CSV (private copy)
         run: |
           url="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
           git clone -q --depth 1 --branch publish-state "$url" pub_repo 2>/dev/null || { mkdir pub_repo; git -C pub_repo init -q -b publish-state; git -C pub_repo remote add origin "$url"; }

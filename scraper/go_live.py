@@ -13,8 +13,6 @@ from ANAF (name, address, status) plus the website inviitor-crawler found; inact
 jobs are not sent. A failure creating the company skips the firm for this run (it is retried on the next one).
 
 Guards (a firm that fails one is skipped and written to the log, nothing is sent for it):
-- the firm has a scraper in the fleet, or somebody reserved it (``evidenta_firme_peviitor.csv`` of the evidence repo);
-  if that list cannot be read, nothing is published;
 - peViitor already holds jobs for the CIF whose URL is not one inviitor-crawler published earlier (another scraper owns the firm);
 - the API query for the firm fails.
 
@@ -47,8 +45,6 @@ log = logging.getLogger("scraper.go_live")
 COMPANY_URL = "https://api.peviitor.ro/v1/company/"
 _HEADERS = {"origin": "https://peviitor.ro", "referer": "https://peviitor.ro/",
             "User-Agent": "inviitor-crawler/0.2 (volunteer project; github.com/peviitor-scrapers/inviitor-crawler)"}
-# the evidence repo moved out of the organisation (Sebi: the org keeps only scraper repos): it lives on Mihai's account now
-EVIDENCE_CSV = "https://raw.githubusercontent.com/TheTatu13/white-gate/main/data/evidenta_firme_peviitor.csv"
 BATCH = 50          # jobs per upload
 PAUSE = 1.0         # seconds between calls (the Solr runs on a small board)
 PURGE_MAX_SHARE = 0.10   # automatic clean-up never deletes more than this share of what inviitor-crawler published in one run ...
@@ -282,30 +278,6 @@ def load_jobs(path: Path, rejected: set[tuple[str, str]] | None = None, reasons:
     return out
 
 
-def _blocked_from_csv(text: str) -> dict[str, str]:
-    out: dict[str, str] = {}
-    for row in csv.DictReader(io.StringIO(text)):
-        cif = (row.get("cif") or "").strip().zfill(8)
-        if (row.get("scraper_repo") or "").strip():
-            out[cif] = "has a scraper in the fleet"
-        elif (row.get("stare_alocare") or "").strip() in ("rezervat", "in_lucru"):
-            out[cif] = "reserved for a scraper"
-    if not out:
-        raise RuntimeError("evidence list is empty: refusing to publish")
-    return out
-
-
-def blocked_cifs() -> dict[str, str]:
-    """CIF (8 digits) -> reason, for firms that have a fleet scraper or an active reservation. Raises when unreadable."""
-    # CRAWLER_EVIDENCE_CSV: a local file (a copy of the evidence CSV) or another URL; used by a private copy
-    src = safety.env_var(os.environ, "EVIDENCE_CSV")
-    if src and not src.startswith("http"):
-        return _blocked_from_csv(Path(src).read_text(encoding="utf-8-sig"))
-    r = requests.get(src or EVIDENCE_CSV, timeout=30)
-    r.raise_for_status()
-    return _blocked_from_csv(r.content.decode("utf-8-sig"))
-
-
 def _load(path: Path, default):
     try:
         return json.loads(path.read_text(encoding="utf-8"))
@@ -460,7 +432,7 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
     quarantined: dict = {}
     jobs_by_cif = load_jobs(Path(jobs_file) if jobs_file else st / "out" / "jobs.jsonl", rejected, reasons, raws, dups, quarantined, gate,
                             firm_info=load_firm_info(st))
-    blocked = blocked_cifs() if blocked is None else blocked
+    blocked = {} if blocked is None else blocked  # CIF -> reason; nothing is read from outside: the only ownership guard is the API query below
     in_canary = (lambda c: not canary or int(c) % canary == 0)  # canary=20: only the firms whose CIF is a multiple of 20 (~5%)
     jobs_by_cif = {c: j for c, j in jobs_by_cif.items() if in_canary(c)}
     led = Path(ledger) if ledger else st

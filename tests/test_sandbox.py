@@ -26,14 +26,6 @@ def test_off_by_default(monkeypatch):
     fetch._guard("POST", "https://api.peviitor.ro/v1/scraper/jobs/upload/")
 
 
-def test_local_evidence_csv(monkeypatch, tmp_path):
-    p = tmp_path / "e.csv"
-    p.write_text("cif,scraper_repo,stare_alocare\n123,repo,\n456,,rezervat\n789,,liber\n", encoding="utf-8")
-    monkeypatch.setenv("CRAWLER_EVIDENCE_CSV", str(p))
-    out = go_live.blocked_cifs()
-    assert set(out) == {"00000123", "00000456"}
-
-
 def test_sandbox_forces_preview(monkeypatch, tmp_path):
     monkeypatch.setenv("CRAWLER_SANDBOX", "1")
     seen = {}

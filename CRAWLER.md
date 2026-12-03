@@ -169,7 +169,7 @@ Un singur modul, `scraper/cleaning.py`, folosit de `go_live.clean_job` (inainte 
 - **Nu e in Romania** (#9, #15): tara/oras strain in titlu („pentru Olanda", „..., Franta"), in locatie sau in calea URL (`/locuri_de_munca/olanda/`), „work and travel", J-1, au pair.
 - Verificat pe 4.294 de joburi reale din `run-state`: 314 respinse (tari straine, produse, apartamente, articole, antete, butoane), 78+ titluri curatate, fara pierderi pe firmele cu anunturi reale (ANOFM, Hidroserv „Concurs extern ... 09.12.2026" pastrate).
 - Joburile deja publicate si acum respinse: `python -m scraper.go_live --state ... --ledger ... --purge-rejected [--preview]` (sterge doar URL-uri publicate de inviitor-crawler). Titluri/salariu/workmode mai bune pe joburi deja publicate: `--refresh`. Ambele sunt optionale, nu ruleaza singure.
-- Lista de firme rezervate/cu scraper se citeste acum din `TheTatu13/white-gate` (repo-ul de evidenta a iesit din organizatie).
+- inviitor-crawler nu mai citeste nicio lista externa de evidenta (decizia lui Mihai, 2026-12-04): singura garda de proprietate e interogarea API (un CIF care are deja joburi cu alt URL decat cele publicate de noi se sare).
 
 ### Curatare automata (2026-12-03)
 Go_live sterge singur, la fiecare rulare, joburile publicate de inviitor-crawler pe care curatarea le respinge acum (fara flag). O firma ramasa fara niciun job valid e logata ca `firm-excluded` si nu mai primeste nimic. Plafon de siguranta: daca o singura rulare ar sterge peste 10% din ce a publicat inviitor-crawler (si peste 50 de joburi), nu se sterge nimic si se logheaza `purge-aborted` (de obicei e o regula gresita). `--no-purge` opreste stergerea. Documentele de firma deja create nu se sterg automat (API-ul nu are stergere de firma): apar in log ca `firm-excluded`.
@@ -216,10 +216,8 @@ Oprit (se porneste explicit, nu e nevoie de el acum):
 
 ## Scoate firma / scoate jobul
 
-Pe pagina publica (GitHub Pages) deschide **o singura data** `https://peviitor-scrapers.github.io/inviitor-crawler/?admin=1`
-(se retine in browser; `?admin=0` il opreste). Apar butoanele **Scoate jobul** si **Scoate firma** (pe cardul jobului si pe
-randul firmei). Butonul deschide un issue pre-completat, `[scoate-firma] <CIF>` sau `[scoate-job] <link>`; il trimiti
-(poti scrie un rand `Motiv: ...` in text). Pentru a anula: acelasi titlu cu `[reactiveaza-firma]` / `[reactiveaza-job]`.
+Pagina publica (GitHub Pages) nu mai e generata (depindea de lista de evidenta). Deschizi singur un issue cu titlul
+`[scoate-firma] <CIF>` sau `[scoate-job] <link>` (poti scrie un rand `Motiv: ...` in text). Pentru a anula: acelasi titlu cu `[reactiveaza-firma]` / `[reactiveaza-job]`.
 
 Ce se intampla (`.github/workflows/exclusion.yml`, `tools/apply_exclusion.py`):
 - se executa **doar** daca autorul issue-ului e proprietar, membru sau colaborator al repo-ului; altfel primeste un comentariu

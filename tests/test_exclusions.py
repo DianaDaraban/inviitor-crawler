@@ -1,4 +1,4 @@
-"""Manual exclusions: "scoate firma" / "scoate jobul" (scraper/exclusions.py, tools/apply_exclusion.py, go_live, site_data)."""
+"""Manual exclusions: "scoate firma" / "scoate jobul" (scraper/exclusions.py, tools/apply_exclusion.py, go_live)."""
 import json
 
 import pytest
@@ -7,7 +7,6 @@ from scraper import exclusions as X
 from scraper import go_live as G
 from tests.test_safety import CIF, EMPTY, go, ledger, raw, write
 from tools import apply_exclusion as A
-from tools import site_data
 
 
 def test_apply_exclude_and_include_roundtrip():
@@ -81,17 +80,3 @@ def test_exclusion_respects_pause_delete_and_preview(tmp_path):
     assert deleted == [] and "jobs_excluded" not in r
     r, _ = go(st, preview=True, delete=deleted.append)
     assert deleted == [] and r["jobs_excluded"] == 1
-
-
-def test_site_data_hides_excluded(tmp_path):
-    state, firms_dir, out = tmp_path / "s", tmp_path / "f", tmp_path / "o"
-    (state / "out").mkdir(parents=True)
-    firms_dir.mkdir()
-    rows = [raw(1), raw(2, cif="777", url="https://y.ro/j/1", title="Sofer categoria C")]
-    (state / "out" / "jobs.jsonl").write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
-    (state / "docs_site.jsonl").write_text("\n".join(json.dumps({"id": c, "company": "F" + c, "website": ["https://x.ro"]}) for c in ("1234567", "777")), encoding="utf-8")
-    ex = tmp_path / "exclusions.json"
-    X.save(ex, {"firms": {CIF: {}}, "jobs": {}})
-    site_data.build(state, firms_dir, out, ex)
-    assert {r[2] for r in json.loads((out / "jobs.json").read_text(encoding="utf-8"))["rows"]} == {"00000777"}
-    assert [r[0] for r in json.loads((out / "firms.json").read_text(encoding="utf-8"))["rows"]] == ["00000777"]
