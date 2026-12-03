@@ -33,7 +33,7 @@ _JOB_PATH = re.compile(r"/(?:cariere|cariera|career|careers|jobs?|job-|locuri?-d
 _HUB_PATH = re.compile(r"/(?:oferte|oferta|produse|produs|servicii|serviciu|companii|companie|targ\w*|evenimente|eveniment|location|locatii|"
                        r"categorii|categorie|despre|about|contact|blog|noutati|stiri|echipa|team|galerie)(?:/|$)", re.I)
 # A title that is a form / generic page, not a vacancy.
-_FORM_TITLE = re.compile(r"^(?:formular\b|candidatur|aplic(?:are|a)\b|apply\b|application\s+form|trimite\s+cv|cv\b|alatura|"
+_FORM_TITLE = re.compile(r"^(?:formular\w*|proces(?:ul)?\s+de\b|(?:posturi|pozitii|joburi|locuri\s+de\s+munca|oportunitati)\s+(?:disponibile|vacante|deschise|libere)|open\s+positions|candidatur|aplic(?:are|a)\b|apply\b|application\s+form|trimite\s+cv|cv\b|alatura|"
                          r"fa\s+parte|despre\b|prezentare|echipa\b|contact\b|cariere\b|careers?\b|joburi\b|jobs\b|vezi\b|toate\b|"
                          r"reject\s+all|accept\b|am\s+inteles|descriere\b|detalii\b|citeste\b|read\s+more|setari|settings\b|cookie)")
 _GERMAN_MARK = re.compile(r"\bm\s*/\s*w\s*/\s*d\b", re.I)
@@ -63,7 +63,7 @@ _EXTRA_JOB_WORDS = re.compile(
 
 
 # Cookie-banner / UI text that a scraper picked up instead of the real heading (the URL still names the vacancy).
-_BANNER_TITLE = re.compile(r"^(?:reject\s+all|accept\b|am\s+inteles|descriere\b|detalii\b|citeste\b|read\s+more|setari|settings\b|cookie)")
+_BANNER_TITLE = re.compile(r"^(?:(?:aplica|apply|candideaza)(?:\s+(?:acum|now|aici|online))?\W*$|afla\s+mai\s+mult|vezi\s+detalii|reject\s+all|accept\b|am\s+inteles|descriere\b|detalii\b|citeste\b|read\s+more|setari|settings\b|cookie)")
 _SLUG_JUNK = re.compile(r"\b(?:formular|candidatur|aplic\w*|apply|cariere|careers?|contact|location|despre|cookie|trimite|toate|vezi)\b")
 
 
@@ -78,7 +78,7 @@ def repair_title(title: str, url: str) -> str | None:
     words = [w for w in re.split(r"[-_+ ]+", seg) if w]
     text = " ".join(words)
     f = cleaning.fold(text)
-    if len(words) < 2 or len(text) < 8 or not re.search(r"[a-z]{3}", f) or _SLUG_JUNK.search(f):
+    if (len(words) < 2 and not has_job_word(f)) or len(text) < 8 or not re.search(r"[a-z]{3}", f) or _SLUG_JUNK.search(f):
         return None
     return text[:1].upper() + text[1:]
 
@@ -149,7 +149,8 @@ def score(job: dict) -> tuple[float, list[str]]:
     elif not ats:
         add(-0.05, "no-job-word")
     path = urlparse(url).path or ""
-    hub = bool(_HUB_PATH.search(path))
+    hub_m = _HUB_PATH.search(path)
+    hub = bool(hub_m) and not _JOB_PATH.search(path, hub_m.end() - 1)  # /companie/cariere/<post> is a vacancy
     if hub:
         add(-0.4, "non-job-section-in-url")         # /oferte/, /produse/, /companii/, /location/...: a page about something else
     elif _JOB_PATH.search(path):

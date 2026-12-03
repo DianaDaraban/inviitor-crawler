@@ -24,7 +24,7 @@ from scraper import go_live, jobscore  # noqa: E402
 
 def load(path: str) -> list[dict]:
     rows = []
-    with open(path, encoding="utf-8", newline="") as fh:
+    with open(path, encoding="utf-8-sig", newline="") as fh:  # Excel saves a BOM
         for r in csv.DictReader(fh):
             lab = (r.get("label") or "").strip().lower()
             if lab in ("ok", "bad"):

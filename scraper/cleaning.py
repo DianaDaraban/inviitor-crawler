@@ -321,6 +321,9 @@ def foreign_url(url: str) -> str | None:
     for seg in re.split(r"/+", urlsplit(str(url or "")).path.lower()):
         if seg and re.fullmatch(_COUNTRIES, fold(seg).replace("_", " ").replace("-", " ")):
             return f"country in the URL path: {seg}"
+    last = fold(re.split(r"/+", urlsplit(str(url or "")).path.lower().rstrip("/"))[-1])
+    if re.search(rf"[a-z0-9]-[a-z0-9]+-(?:{_COUNTRIES})$", re.sub(r"\.(?:html?|php|aspx?)$", "", last)):  # .../operator-cnc-austria
+        return f"country at the end of the URL slug: {last}"
     return None
 
 
