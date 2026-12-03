@@ -215,6 +215,14 @@ _ARTICLE_START = re.compile(
 _SENTENCE_BREAK = re.compile(r"[a-zăâîșț]{4,}[.!?]\s+[A-ZĂÂÎȘȚ]")
 
 
+# "Oferte de munca pentru soferi ...", "Locuri de munca in Cluj", "Sofer cisterna - oferte actuale de munca": the heading of a category page
+_CATEGORY_PAGE = re.compile(
+    r"^(?:ofert[ae]|locuri)\s+de\s+munca\s+(?:pentru|in|la|din|de\s+la)\b"
+    r"|^joburi\s+(?:pentru|in|la|din)\b"
+    r"|\bofert[ae]\s+(?:actuale\s+)?de\s+munca\s*$"
+    r"|\blocuri\s+de\s+munca\s+(?:disponibile|vacante|actuale)\s*$")
+
+
 def non_job_title(title: str) -> str | None:
     """Reason when this text cannot be the title of a job ad (date, price, header, button, offer, article), else None."""
     t = (title or "").strip()
@@ -240,6 +248,8 @@ def non_job_title(title: str) -> str | None:
         return "article title"
     if (_SENTENCE_BREAK.search(t) or t.endswith("?")) and not has_job_word:
         return "article title"
+    if _CATEGORY_PAGE.search(f):
+        return "category / listing page of a site, not one vacancy"
     if re.match(r"^(?:oferta?\s+(?:de\s+)?(?:locuri\s+de\s+)?munca|aplicare\s+directa|voucher\b|card\s+cadou)", f) or re.search(r"\bvoucher\b", f) and not has_job_word:
         return "page heading / gift voucher"
     if len(t) > 90 and not has_job_word:
