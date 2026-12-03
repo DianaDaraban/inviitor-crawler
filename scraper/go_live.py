@@ -1,4 +1,4 @@
-"""Publish Konig's jobs to peViitor (api.peviitor.ro), with guards.
+"""Publish inviitor-crawler's jobs to peViitor (api.peviitor.ro), with guards.
 
     python -m scraper.go_live --state state_repo [--max-firms N] [--preview]
 
@@ -7,15 +7,15 @@ What it publishes: ``out/jobs.jsonl`` from the run state, cleaned to the peViito
 (company in capitals, 8-digit CIF, location = exact Romanian locality with comma diacritics or ``Romania``,
 workmode only remote/on-site/hybrid, one job per URL, title without HTML and at most 200 characters).
 
-Company documents (ON by default, ``--no-companies`` turns them off): for every firm it publishes jobs for, Konig first makes sure the company exists in peViitor.
+Company documents (ON by default, ``--no-companies`` turns them off): for every firm it publishes jobs for, inviitor-crawler first makes sure the company exists in peViitor.
 A company that already exists is NEVER overwritten (GET /v1/company/?cif=). A missing one is created (PUT /firme/company/add/)
-from ANAF (name, address, status) plus the website Konig found; inactive or invalid companies are not written and their
+from ANAF (name, address, status) plus the website inviitor-crawler found; inactive or invalid companies are not written and their
 jobs are not sent. A failure creating the company skips the firm for this run (it is retried on the next one).
 
 Guards (a firm that fails one is skipped and written to the log, nothing is sent for it):
 - the firm has a scraper in the fleet, or somebody reserved it (``evidenta_firme_peviitor.csv`` of the evidence repo);
   if that list cannot be read, nothing is published;
-- peViitor already holds jobs for the CIF whose URL is not one Konig published earlier (another scraper owns the firm);
+- peViitor already holds jobs for the CIF whose URL is not one inviitor-crawler published earlier (another scraper owns the firm);
 - the API query for the firm fails.
 
 Every upload is a line in ``publish_log.jsonl`` (the ledger folder, default the state dir); ``publish_state.json`` remembers what was published,
@@ -38,19 +38,19 @@ from urllib.parse import urlparse
 import requests
 
 from . import anaf_batch, api, cleaning, model
-from .company_doc import LEGACY_SCRAPER_FILE, build_company_doc, meets_conditions
+from .company_doc import LEGACY_SCRAPER_FILES, build_company_doc, meets_conditions
 from .validate import validate_job
 
 log = logging.getLogger("scraper.go_live")
 
 COMPANY_URL = "https://api.peviitor.ro/v1/company/"
 _HEADERS = {"origin": "https://peviitor.ro", "referer": "https://peviitor.ro/",
-            "User-Agent": "Konig-peViitor/0.2 (volunteer project; github.com/peviitor-scrapers/Konig)"}
+            "User-Agent": "inviitor-crawler/0.2 (volunteer project; github.com/peviitor-scrapers/inviitor-crawler)"}
 # the evidence repo moved out of the organisation (Sebi: the org keeps only scraper repos): it lives on Mihai's account now
 EVIDENCE_CSV = "https://raw.githubusercontent.com/TheTatu13/white-gate/main/data/evidenta_firme_peviitor.csv"
 BATCH = 50          # jobs per upload
 PAUSE = 1.0         # seconds between calls (the Solr runs on a small board)
-PURGE_MAX_SHARE = 0.10   # automatic clean-up never deletes more than this share of what Konig published in one run ...
+PURGE_MAX_SHARE = 0.10   # automatic clean-up never deletes more than this share of what inviitor-crawler published in one run ...
 PURGE_MIN_GUARD = 50     # ... (and only checks the share above this many jobs): a bigger swing is a rule bug, not a clean-up
 WORKMODES = {"remote", "on-site", "hybrid"}
 ROMANIA = "România"
@@ -83,7 +83,7 @@ def canonical_location(loc: str) -> str | None:
     return _canon_map().get(key)
 
 
-# Titles that are page furniture or listing pages, not a job (found in Konig's first run: cookie buttons, "read more" links,
+# Titles that are page furniture or listing pages, not a job (found in inviitor-crawler's first run: cookie buttons, "read more" links,
 # listing pages, tour offers). Compared folded (no diacritics, lower case).
 _JUNK_TITLE = re.compile(
     r"^(accept( all)?|accepta( toate)?|respinge|cookies?|citeste mai mult|read more|afla mai mult|vezi (mai mult|toate|detalii)|"
@@ -104,7 +104,7 @@ def is_junk(title: str, url: str) -> bool:
 
 
 def clean_job(raw: dict) -> dict | None:
-    """One raw Konig job -> job in the peViitor standard, or None when it cannot be made valid."""
+    """One raw inviitor-crawler job -> job in the peViitor standard, or None when it cannot be made valid."""
     try:
         cleaned = cleaning.clean_title(raw["title"])          # entities, buttons, "Location:", salary and work mode glued to the title
         raw_locs = [str(x) for x in raw.get("location") or []] + cleaned.locations
@@ -287,8 +287,8 @@ def fetch_company(cif: str) -> dict | None:
 
 def repair_companies(ledger: str | Path, *, fetch=fetch_company, anaf=None, put_company=api.upsert_company,
                      preview: bool = False, sleep=time.sleep) -> dict:
-    """Company documents Konig created with the old ``scraperFile`` name get the workflow link (QA issue #7).
-    Only documents that still carry Konig's own legacy name are touched; anybody else's document is never rewritten."""
+    """Company documents inviitor-crawler created with the old ``scraperFile`` name get the workflow link (QA issue #7).
+    Only documents that still carry inviitor-crawler's own legacy name are touched; anybody else's document is never rewritten."""
     led = Path(ledger)
     done: list[str] = sorted(_load(led / "companies_state.json", []))
     published: dict[str, list[str]] = _load(led / "publish_state.json", {})
@@ -304,7 +304,7 @@ def repair_companies(ledger: str | Path, *, fetch=fetch_company, anaf=None, put_
             continue
         owner = live.get("scraperFile") if live else None
         owner = owner[0] if isinstance(owner, list) and owner else owner
-        if str(owner or "").strip() == LEGACY_SCRAPER_FILE:
+        if str(owner or "").strip() in LEGACY_SCRAPER_FILES:
             mine.append((cif, live))
         sleep(PAUSE / 4)
     stats["mine"] = len(mine)
@@ -335,8 +335,8 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
         blocked: dict[str, str] | None = None, ledger: str | Path | None = None, companies: bool = True, query=existing_jobs, upload=api.upsert_jobs,
         exists=company_exists, anaf=None, put_company=api.upsert_company, sleep=time.sleep,
         purge: bool = False, refresh: bool = False, delete=api.delete_job_by_url) -> dict:
-    """``purge``: delete from peViitor the jobs Konig published earlier that the cleaning now rejects (not jobs, abroad, ...).
-    ``refresh``: re-send the jobs Konig already published, so a better title / salary / work mode replaces the old record."""
+    """``purge``: delete from peViitor the jobs inviitor-crawler published earlier that the cleaning now rejects (not jobs, abroad, ...).
+    ``refresh``: re-send the jobs inviitor-crawler already published, so a better title / salary / work mode replaces the old record."""
     st = Path(state)
     rejected: set[tuple[str, str]] = set()
     jobs_by_cif = load_jobs(Path(jobs_file) if jobs_file else st / "out" / "jobs.jsonl", rejected)
@@ -358,7 +358,7 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
             fh.write(json.dumps(kw, ensure_ascii=False) + "\n")
 
     stats["firms_excluded"] = 0
-    if purge:  # only URLs Konig itself published, and only those the cleaning rejects today
+    if purge:  # only URLs inviitor-crawler itself published, and only those the cleaning rejects today
         total_pub = sum(len(v) for v in published.values())
         total_bad = sum(1 for c, v in published.items() if c not in blocked for u in v if (c, u) in rejected)
         if total_bad > PURGE_MAX_SHARE * total_pub and total_bad > PURGE_MIN_GUARD:
@@ -452,7 +452,7 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="publish Konig jobs to peViitor (guarded)")
+    ap = argparse.ArgumentParser(description="publish inviitor-crawler jobs to peViitor (guarded)")
     ap.add_argument("--state", required=True)
     ap.add_argument("--max-firms", type=int, default=None)
     ap.add_argument("--preview", action="store_true", help="do everything except the upload")
@@ -461,8 +461,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--ledger", default=None, help="folder for publish_state.json and publish_log.jsonl (default: the state folder)")
     ap.add_argument("--no-purge", action="store_true", help="do not delete earlier published jobs that the cleaning now rejects (default: delete them on every run)")
     ap.add_argument("--purge-rejected", action="store_true", help="(kept for compatibility: purging is now the default)")
-    ap.add_argument("--refresh", action="store_true", help="re-send the jobs Konig already published (better title / salary / work mode replace the old record)")
-    ap.add_argument("--repair-companies", action="store_true", help="give the company documents Konig created the workflow link as scraperFile, then stop")
+    ap.add_argument("--refresh", action="store_true", help="re-send the jobs inviitor-crawler already published (better title / salary / work mode replace the old record)")
+    ap.add_argument("--repair-companies", action="store_true", help="give the company documents inviitor-crawler created the workflow link as scraperFile, then stop")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     if args.repair_companies:

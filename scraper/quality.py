@@ -1,4 +1,4 @@
-"""Konig quality gates: only real, active, hiring-capable companies go on.
+"""inviitor-crawler quality gates: only real, active, hiring-capable companies go on.
 
 Stage 1 (this module, from ANAF data, free and fast): a firm fails if ANY gate fails.
 Stage 2 (CUIScan, slow): employees >= 1 and a recent balance sheet (see ``assess_financials``).

@@ -1,4 +1,4 @@
-name: König run (dry-run, resumable)
+name: inviitor-crawler run (dry-run, resumable)
 
 # Runs the firm-website + jobs scraping in slices of ~5.5 h and starts the next slice by itself until done.
 # DRY-RUN: writes only to the `run-state` branch of THIS repo. Nothing is sent to peViitor / inviitor / any database.
@@ -24,7 +24,7 @@ on:
         default: false
 
 concurrency:
-  group: konig-run
+  group: crawler-run
   cancel-in-progress: false
 
 permissions:
@@ -90,7 +90,7 @@ jobs:
           git clone -q --depth 1 --branch publish-state "$url" pub_repo 2>/dev/null || { mkdir pub_repo; git -C pub_repo init -q -b publish-state; git -C pub_repo remote add origin "$url"; }
           python -m scraper.go_live --state state_repo --ledger pub_repo
           cd pub_repo
-          git config user.name "konig-bot"; git config user.email "konig-bot@users.noreply.github.com"
+          git config user.name "crawler-bot"; git config user.email "crawler-bot@users.noreply.github.com"
           git add -A
           git diff --cached --quiet || { git commit -q -m "publish $(date -u +%FT%TZ)"; git push -q origin publish-state; }
 
@@ -99,7 +99,7 @@ jobs:
         run: |
           cd state_repo
           printf 'firms_active.jsonl\ncache/\n*.tmp\n' > .gitignore
-          git config user.name "konig-bot"; git config user.email "konig-bot@users.noreply.github.com"
+          git config user.name "crawler-bot"; git config user.email "crawler-bot@users.noreply.github.com"
           git checkout --orphan snapshot
           git add -A
           git commit -q -m "state $(date -u +%FT%TZ)"
@@ -109,4 +109,4 @@ jobs:
         if: always() && steps.gate.outputs.go == 'true' && steps.cycle.outputs.skip != 'true' && steps.work.outputs.finished == 'false' && steps.work.outputs.failed == 'false'
         run: |
           if [ "$(gh variable get KONIG_PAUSE 2>/dev/null)" = "true" ]; then echo "paused"; exit 0; fi
-          gh workflow run konig-run.yml --ref "${{ github.ref_name }}" -f minutes=330
+          gh workflow run crawler-run.yml --ref "${{ github.ref_name }}" -f minutes=330

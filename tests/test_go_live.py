@@ -190,7 +190,7 @@ def test_purge_deletes_only_published_jobs_that_the_cleaning_now_rejects(tmp_pat
     deleted = []
     r = publish.run(st, companies=False, blocked={}, purge=True, delete=deleted.append,
                     query=lambda c: {"numFound": 1, "docs": [{"url": "https://x.ro/j/1"}]}, upload=_noop_upload, sleep=lambda s: None)
-    assert deleted == ["https://x.ro/j/2"] and r["jobs_purged"] == 1  # "gone" vanished from the site: Konig never deletes those
+    assert deleted == ["https://x.ro/j/2"] and r["jobs_purged"] == 1  # "gone" vanished from the site: inviitor-crawler never deletes those
     state = json.loads((st / "publish_state.json").read_text(encoding="utf-8"))
     assert state["01234567"] == ["https://x.ro/j/1", "https://x.ro/j/gone"]
 
@@ -260,7 +260,7 @@ def test_repair_companies_only_touches_documents_with_the_old_konig_name(tmp_pat
     r = publish.repair_companies(led, fetch=lambda c: live[c], anaf=lambda cifs, today: rec, put_company=put.append, sleep=lambda s: None)
     assert (r["checked"], r["mine"], r["repaired"]) == (2, 1, 1)
     assert put[0]["id"] == "01234567" and put[0]["website"] == ["https://x.ro"]
-    assert put[0]["scraperFile"] == "https://github.com/peviitor-scrapers/Konig/actions/workflows/konig-run.yml"
+    assert put[0]["scraperFile"] == "https://github.com/peviitor-scrapers/inviitor-crawler/actions/workflows/crawler-run.yml"
     put.clear()
     r = publish.repair_companies(led, fetch=lambda c: live[c], preview=True, put_company=put.append, sleep=lambda s: None)
     assert put == [] and r["mine"] == 1 and r["repaired"] == 0

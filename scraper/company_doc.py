@@ -1,6 +1,6 @@
-"""Konig company document: the full peViitor company-core contract.
+"""inviitor-crawler company document: the full peViitor company-core contract.
 
-Konig is a multi-company scraper, so unlike the single-company template
+inviitor-crawler is a multi-company scraper, so unlike the single-company template
 modules it builds the *whole* company-core document itself and refuses to
 emit one that is missing any field. The contract (11 fields) was read from a
 real document (Inviitor-created) and from the company.json snapshots in the
@@ -26,9 +26,12 @@ from datetime import date, datetime
 from typing import Any
 
 #: peViitor convention (QA issue #7): scraperFile = link to the workflow of the scraper's repo, like every fleet scraper.
-SCRAPER_FILE = "https://github.com/peviitor-scrapers/Konig/actions/workflows/konig-run.yml"
-#: what Konig wrote before that convention; documents carrying it are still Konig's own.
+SCRAPER_FILE = "https://github.com/peviitor-scrapers/inviitor-crawler/actions/workflows/crawler-run.yml"
+#: what inviitor-crawler wrote before that convention; documents carrying it are still inviitor-crawler's own.
 LEGACY_SCRAPER_FILE = "konig-python-scraper"
+#: the workflow link before the repo/workflow rename: documents carrying it are ours and get the new link
+OLD_WORKFLOW_FILE = "https://github.com/peviitor-scrapers/Konig/actions/workflows/konig-run.yml"
+LEGACY_SCRAPER_FILES = frozenset({LEGACY_SCRAPER_FILE, OLD_WORKFLOW_FILE})
 CIF_WIDTH = 8
 STATUSES = ("activ", "suspendat", "inactiv", "radiat")
 

@@ -1,4 +1,4 @@
-"""Konig job database: one local SQLite file, searchable (diacritics ignored), with a read-only web page.
+"""inviitor-crawler job database: one local SQLite file, searchable (diacritics ignored), with a read-only web page.
 
 Zero install (Python standard library only). Typical use::
 
@@ -179,7 +179,7 @@ def stats(con: sqlite3.Connection) -> dict:
 
 INDEX_HTML = """<!doctype html>
 <html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Joburi Konig</title>
+<title>Joburi inviitor-crawler</title>
 <style>
 :root{--bg:#f7f7f5;--card:#fff;--ink:#1b1b1b;--mute:#6b6b6b;--line:#e3e3df;--accent:#0b5fff}
 @media (prefers-color-scheme:dark){:root{--bg:#141414;--card:#1e1e1e;--ink:#ececec;--mute:#9a9a9a;--line:#2e2e2e;--accent:#6ea0ff}}
@@ -194,7 +194,7 @@ form{display:grid;grid-template-columns:1fr 1fr;gap:8px}form input,form select{p
 .pager button:disabled{opacity:.4;cursor:default}
 @media (max-width:520px){form{grid-template-columns:1fr}}
 </style></head><body><main>
-<h1>Joburi Konig <span id="count" class="tag"></span></h1>
+<h1>Joburi inviitor-crawler <span id="count" class="tag"></span></h1>
 <form id="f" autocomplete="off">
 <input id="q" type="search" placeholder="Caută: ex. asistent medical, programator, șofer…" autofocus>
 <input id="county" placeholder="Județ (ex. Argeș)"><input id="city" placeholder="Oraș (ex. Pitești)">
@@ -278,7 +278,7 @@ def make_server(db_path: str | Path, host: str = "127.0.0.1", port: int = 8765) 
 
 def main(argv: list[str] | None = None) -> int:
     """CLI: build | search | stats | serve."""
-    ap = argparse.ArgumentParser(prog="jobdb", description="Konig job database (SQLite): build, search, serve")
+    ap = argparse.ArgumentParser(prog="jobdb", description="inviitor-crawler job database (SQLite): build, search, serve")
     sub = ap.add_subparsers(dest="cmd", required=True)
     b = sub.add_parser("build", help="create/update the database from jobs jsonl files")
     b.add_argument("db")

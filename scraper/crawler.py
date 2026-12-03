@@ -1,6 +1,6 @@
-"""Konig command line.  Dry-run only: it writes local files, never Solr/peViitor.
+"""inviitor-crawler command line.  Dry-run only: it writes local files, never Solr/peViitor.
 
-    py -m scraper.konig --cifs cifs.txt --out out_run1 [--max 200] [--pause 3]
+    py -m scraper.crawler --cifs cifs.txt --out out_run1 [--max 200] [--pause 3]
 
 Exit codes: 0 finished, 2 aborted because a source looked down (re-run later to resume).
 """
@@ -18,7 +18,7 @@ from . import sources as src
 def main(argv: list[str] | None = None) -> int:
     """CLI entry point: build company documents for many CIFs, or scrape their jobs with `--jobs` (dry-run, local files only)."""
     parser = argparse.ArgumentParser(
-        prog="konig",
+        prog="crawler",
         description="Build company documents for many CIFs (dry-run: local files only).",
     )
     parser.add_argument("--discover", action="store_true", help="grow the CIF list: CUIFirma and CUIScan feed each other (writes discovered.jsonl, cifs.txt in --out)")

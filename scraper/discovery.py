@@ -1,4 +1,4 @@
-"""Konig CIF discovery: CUIFirma and CUIScan feed each other.
+"""inviitor-crawler CIF discovery: CUIFirma and CUIScan feed each other.
 
 Neither site lists companies, but both search by name. So the list is grown like a
 snowball: every firm found by one site gives names/words that become queries for
@@ -32,7 +32,7 @@ from typing import Callable
 from .company_doc import pad_cif
 from .sources import SourceUnavailable, Throttle
 
-USER_AGENT = "Konig-peViitor/0.1 (volunteer project; github.com/thetatu13)"
+USER_AGENT = "inviitor-crawler/0.1 (volunteer project; github.com/thetatu13)"
 CUIFIRMA, CUISCAN = "cuifirma", "cuiscan"
 
 _STOP = {

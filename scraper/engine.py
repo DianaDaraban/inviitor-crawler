@@ -1,4 +1,4 @@
-"""Konig engine: nested scrapers ("matryoshka") with safety nets, run in parallel across hosts.
+"""inviitor-crawler engine: nested scrapers ("matryoshka") with safety nets, run in parallel across hosts.
 
 Nesting, smallest doll first. Each layer is a complete scraper on its own; when it finds nothing (or fails, or its
 output looks wrong) the next, broader one takes over. ANOFM is not a layer: it is always added on top.

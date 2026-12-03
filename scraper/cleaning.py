@@ -1,6 +1,6 @@
 """Central job cleaning and classification (one place, used by every layer and by go_live).
 
-Pure functions, no network. Born from the QA issues #7-#19 of the Konig repo: titles that carried the salary,
+Pure functions, no network. Born from the QA issues #7-#19 of the inviitor-crawler repo: titles that carried the salary,
 the work mode, a button ("Aplica ->") or a "Location:" suffix; HTML entities left encoded (``F&amp;A``);
 pages that are not jobs at all (products, blog posts, real-estate offers, dates, price tags, "N jobs found" headers);
 jobs abroad published as Romanian.

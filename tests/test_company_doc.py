@@ -1,4 +1,4 @@
-"""Tests for scraper.company_doc: the Konig 11-field company contract."""
+"""Tests for scraper.company_doc: the inviitor-crawler 11-field company contract."""
 
 import json
 from datetime import date
@@ -90,7 +90,7 @@ def test_build_values():
     assert doc["address"] == ["Municipiul Sibiu, Sibiu"]
     assert doc["website"] == ["https://sobis.ro"]
     assert doc["lastScraped"] == "2026-11-13"
-    assert doc["scraperFile"] == "https://github.com/peviitor-scrapers/Konig/actions/workflows/konig-run.yml"
+    assert doc["scraperFile"] == "https://github.com/peviitor-scrapers/inviitor-crawler/actions/workflows/crawler-run.yml"
     assert doc["existingJobsCount"] == [3]
 
 

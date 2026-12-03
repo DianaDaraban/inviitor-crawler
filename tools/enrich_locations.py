@@ -1,4 +1,4 @@
-"""Dry-run location enrichment for an existing König output file (read-only: only GET/POST reads, nothing is uploaded).
+"""Dry-run location enrichment for an existing inviitor-crawler output file (read-only: only GET/POST reads, nothing is uploaded).
 
 Jobs whose location is just the generic "România" are re-resolved:
 * ANOFM jobs: the ANOFM rows of their CIF carry the address (county > municipality > locality) -> ``model.best_city``.

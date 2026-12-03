@@ -36,7 +36,7 @@ jobs:
       - name: Install deps
         run: pip install -r requirements.txt
 
-      - name: Fetch König state (run-state branch)
+      - name: Fetch inviitor-crawler state (run-state branch)
         run: git clone --depth 1 --branch run-state "https://github.com/${{ github.repository }}.git" state_repo
 
       - name: Fetch peViitor evidence (firms list)

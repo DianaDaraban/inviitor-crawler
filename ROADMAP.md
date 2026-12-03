@@ -1,4 +1,4 @@
-# König: roadmap cu test de uzura dupa fiecare faza
+# inviitor-crawler: roadmap cu test de uzura dupa fiecare faza
 
 Stare: doar local. Nimic nu se publica si nu se scrie in Solr pana la faza 4.
 
@@ -22,7 +22,7 @@ cadere), 285 teste unit, test live pe 3 CIF-uri.
 Lista de CIF-uri (sursa), sursa joburilor, endpoint + autentificare Solr, codul
 `inviitor-ro-nodejs-scraper`, limite/termeni CUIScan si CUIFirma, valoarea `scraperFile`.
 - **Test de uzura F1 (validarea ipotezelor):** 20 documente reale din Solr comparate camp cu camp
-  cu ce produce König pentru acelasi CIF.
+  cu ce produce inviitor-crawler pentru acelasi CIF.
 - **Trece daca:** diferentele sunt explicate (nu necunoscute) pentru toate cele 20.
 
 ## Faza 2: Mod "multe firme" + reluare
@@ -74,7 +74,7 @@ Repo in org (dupa aprobare), layout `multi` in `fleet.json`, `SCRAPERS.md`, heal
 - Potrivire exacta pe nume; niciodata "primul rezultat".
 
 ---
-**Stare 2026-11-13:** F0 inchisa, F2 inchisa cu rezerve (vezi KONIG.md, 'Rezultate teste de uzura'). Urmatoarea: F1 (blocaje Sebi), apoi F3.
+**Stare 2026-11-13:** F0 inchisa, F2 inchisa cu rezerve (vezi CRAWLER.md, 'Rezultate teste de uzura'). Urmatoarea: F1 (blocaje Sebi), apoi F3.
 
 **Update:** F4 partea offline (reconcile + plan) gata si testata simulat; scrierea reala asteapta Solr (F1).
 

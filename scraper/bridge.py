@@ -1,7 +1,7 @@
 """Bridge: firm list (CIF + name + employees) -> website finder -> documents the job scraper reads.
 
 ``python -m scraper.bridge --firms financials.jsonl --out bridge_docs.jsonl`` finds each firm's own website, then
-``python -m scraper.konig --jobs bridge_docs.jsonl ...`` scrapes its jobs. A site is accepted only when the page
+``python -m scraper.crawler --jobs bridge_docs.jsonl ...`` scrapes its jobs. A site is accepted only when the page
 proves it belongs to the firm (``model.verify_site``: full distinctive name AND the firm's CIF, or ``.ro`` + 'romania').
 Resumable (append-only, skips CIFs already written), read-only, slow on purpose. ``get(url) -> text`` is injected.
 """

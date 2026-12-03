@@ -5,7 +5,7 @@ from datetime import date
 
 import pytest
 
-from scraper import batch, konig, reconcile as rc
+from scraper import batch, crawler, reconcile as rc
 from scraper import sources as src
 from scraper.company_doc import LEGACY_SCRAPER_FILE, SCRAPER_FILE, build_company_doc
 
@@ -94,8 +94,14 @@ def test_document_with_the_old_konig_name_is_migrated_to_the_workflow_link():
     assert d.action == rc.UPDATE and d.changed == ["scraperFile"]
 
 
-def test_scraperfile_is_the_workflow_link_of_the_konig_repo():
-    assert ours()["scraperFile"] == "https://github.com/peviitor-scrapers/Konig/actions/workflows/konig-run.yml"
+def test_document_with_the_pre_rename_workflow_link_is_migrated_too():
+    from scraper.company_doc import OLD_WORKFLOW_FILE
+    d = rc.decide(ours(), [stored(scraperFile=OLD_WORKFLOW_FILE)])
+    assert d.action == rc.UPDATE and d.changed == ["scraperFile"]
+
+
+def test_scraperfile_is_the_workflow_link_of_the_crawler_repo():
+    assert ours()["scraperFile"] == "https://github.com/peviitor-scrapers/inviitor-crawler/actions/workflows/crawler-run.yml"
 
 
 # --- load_existing_index ----------------------------------------------------
@@ -147,7 +153,7 @@ def test_cli_existing_flag_produces_a_plan(tmp_path, monkeypatch, capsys):
     cifs.write_text("10\n20\n", encoding="utf-8")
     existing = tmp_path / "existing.jsonl"
     existing.write_text(json.dumps({"id": "00000010", "scraperFile": "konig-python-scraper"}) + "\n", encoding="utf-8")
-    code = konig.main(["--cifs", str(cifs), "--out", str(tmp_path / "out"), "--pause", "0", "--existing", str(existing)])
+    code = crawler.main(["--cifs", str(cifs), "--out", str(tmp_path / "out"), "--pause", "0", "--existing", str(existing)])
     assert code == 0
     plan = json.loads(capsys.readouterr().out)["plan"]
     assert plan["create"] == 1 and sum(plan.values()) == 2

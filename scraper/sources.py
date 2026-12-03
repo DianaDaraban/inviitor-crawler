@@ -1,4 +1,4 @@
-"""Konig data sources: CUIScan (full details by CIF) + CUIFirma (search by name).
+"""inviitor-crawler data sources: CUIScan (full details by CIF) + CUIFirma (search by name).
 
 Division of labour (the two sites are not interchangeable):
 

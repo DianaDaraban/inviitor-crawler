@@ -1,4 +1,4 @@
-"""Konig job checks. Brewtality's own ``validate`` rules are reused as they are; this adds the sanity net."""
+"""inviitor-crawler job checks. Brewtality's own ``validate`` rules are reused as they are; this adds the sanity net."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Self-adapting scrapers: Konig LEARNS a recipe per firm (data, not code) and repairs it when the site changes.
+"""Self-adapting scrapers: inviitor-crawler LEARNS a recipe per firm (data, not code) and repairs it when the site changes.
 
 A recipe is a small JSON the engine's smallest doll executes (see engine.layer_recipe):
 

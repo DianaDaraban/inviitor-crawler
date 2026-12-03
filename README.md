@@ -1,4 +1,4 @@
-<h1 align="center">König</h1>
+<h1 align="center">inviitor-crawler</h1>
 
 <p align="center">
   Scraper local, <b>dry-run</b>, pentru joburile firmelor din România — construit pentru
@@ -65,7 +65,7 @@ rețetă învățată pe firmă  →  feed-uri ATS publice  →  JSON-LD JobPost
 py -m pytest tests -q                                           # 536 teste, offline
 
 # joburile unor firme (docs.jsonl: {"id": "<CIF 8 cifre>", "company": "...", "website": []})
-py -m scraper.konig --jobs docs.jsonl --out out --workers 8 --interval 3 --learn --no-render --recipes recipes
+py -m scraper.crawler --jobs docs.jsonl --out out --workers 8 --interval 3 --learn --no-render --recipes recipes
 
 py -m scraper.posturi --out posturi_jobs.jsonl --interval 3     # sectorul public
 py -m scraper.boards  --out boards_jobs.jsonl                   # career boards ATS

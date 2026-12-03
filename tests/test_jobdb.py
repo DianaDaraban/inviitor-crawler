@@ -145,7 +145,7 @@ def get(url):
 
 def test_web_page_and_api(server):
     status, kind, body = get(server + "/")
-    assert status == 200 and kind.startswith("text/html") and "<title>Joburi Konig</title>" in body
+    assert status == 200 and kind.startswith("text/html") and "<title>Joburi inviitor-crawler</title>" in body
     status, kind, body = get(server + "/api/jobs?q=pitesti")
     data = json.loads(body)
     assert status == 200 and data["total"] == 1 and data["rows"][0]["title"].startswith("Asistent")

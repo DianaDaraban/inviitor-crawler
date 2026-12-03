@@ -1,4 +1,4 @@
-# König — predare pentru testare
+# inviitor-crawler — predare pentru testare
 
 Scraper local, multi-firmă, derivat din șablonul Brewtality 3:16. **Dry-run: nu scrie nimic în inviitor.ro (Solr/baza lor).**
 Pornește de la firmă (CIF din ANOFM), îi găsește site-ul și anunțurile (fiecare cu linkul ei) și completează cu portaluri.
@@ -24,7 +24,7 @@ fișiere de ieșire append-only (reluabile), cache pe disc.
 ## Cum se rulează (toate citesc doar; nimic nu se trimite)
 ```
 py -m pytest tests -q                                   # 536 teste, offline
-py -m scraper.konig --jobs docs.jsonl --out out --workers 8 --interval 3 --learn --no-render --recipes recipes
+py -m scraper.crawler --jobs docs.jsonl --out out --workers 8 --interval 3 --learn --no-render --recipes recipes
 py -m scraper.portals   --docs docs.jsonl --out portal_jobs.jsonl --interval 3 --i-have-written-permission   # BestJobs: NU fără acord scris
 py -m scraper.ejobs     --out ejobs_jobs.jsonl --interval 3 --i-have-written-permission   # eJobs: NU fără acord scris
 py -m scraper.cc        --docs out/docs_with_jobs.jsonl --out cc_jobs.jsonl --crawls 4
@@ -63,7 +63,7 @@ accesul la indexul Common Crawl, 2 rețete învățate corect (Valrom, Carrefour
 ## Pipeline pe firme (rulat 2026-11-19, rezultate)
 `tools/firms_pipeline.ps1` (ruleaza din radacina repo-ului, reluabil): listele Ministerului Finantelor (data.gov.ro, "Situatii financiare 2024": `CUI,CAEN,I1..I20`,
 I13 = cifra de afaceri, I20 = nr. mediu de angajati) -> filtrare (>= 1 angajat, cifra > 0, fara CAEN 6420; prag in MIN_EMPLOYEES) -> ANAF (`anaf_batch.py`, activ, SRL/SA etc.) ->
-`scraper.bridge` (gaseste si VERIFICA site-ul: numele firmei + CIF pe pagina) -> `scraper.konig --jobs` doar pe firmele cu site.
+`scraper.bridge` (gaseste si VERIFICA site-ul: numele firmei + CIF pe pagina) -> `scraper.crawler --jobs` doar pe firmele cu site.
 Scripturile auxiliare sunt in `tools/firms_*.py` (cai relative la radacina repo-ului; datele in `run_firme/`, ignorate de git).
 
 **Rezultate pilot (nu s-a facut rularea pe toate firmele):**
@@ -93,7 +93,7 @@ Acum `Net.max_bytes` decide (boards: 60 MB). `boards.py`: 185 -> 250 joburi.
 - **bridge**: pragul implicit de angajati este 1 (ca in criterii); fisierul de reluare se inchide corect.
 - **publish**: importul `Net` pentru adnotare este acum `TYPE_CHECKING` (nu mai e nume nedefinit).
 - Fisiere cu BOM (scrise din PowerShell) curatate; importuri moarte scoase.
-- Docstring pe toate functiile publice din modulele König (engine, jobs, model, net, bridge, boards, portals, posturi, ejobs, workday, financials, merge, discovery, jooble) si pe scripturile din `tools/`. Sabloanele mostenite de la Brewtality (api, validate_jobs, self_healing, learn, parse, main) au ramas neatinse.
+- Docstring pe toate functiile publice din modulele inviitor-crawler (engine, jobs, model, net, bridge, boards, portals, posturi, ejobs, workday, financials, merge, discovery, jooble) si pe scripturile din `tools/`. Sabloanele mostenite de la Brewtality (api, validate_jobs, self_healing, learn, parse, main) au ramas neatinse.
 - Teste noi: `tests/test_anaf_batch_regress.py`. Total: 547 trec, 8 sarite.
 - Rulare joburi pe firme: pornita de test 35 min (2.400 firme procesate, 317 cu site, 467 joburi), apoi oprita la cererea utilizatorului; reia de unde a ramas cu `run_firme\chain_after_screen.ps1`.
 
@@ -109,15 +109,15 @@ Acum `Net.max_bytes` decide (boards: 60 MB). `boards.py`: 185 -> 250 joburi.
 
 ## Rulare pe GitHub Actions (dry-run, pe zile)
 
-- Workflow: `.github/workflows/konig-run.yml` (doar manual). Lucreaza ~5.5 h, salveaza starea pe branch-ul `run-state` si porneste singur urmatoarea felie pana termina.
-- Pasi: 1) `powershell -ExecutionPolicy Bypass -File tools\seed_run_state.ps1` (o data, urca lista de firme + progresul de pe PC); 2) GitHub > Actions > "König run" > Run workflow.
+- Workflow: `.github/workflows/crawler-run.yml` (doar manual). Lucreaza ~5.5 h, salveaza starea pe branch-ul `run-state` si porneste singur urmatoarea felie pana termina.
+- Pasi: 1) `powershell -ExecutionPolicy Bypass -File tools\seed_run_state.ps1` (o data, urca lista de firme + progresul de pe PC); 2) GitHub > Actions > "inviitor-crawler run" > Run workflow.
 - Oprire: variabila de repo `KONIG_PAUSE=true` sau fisier `STOP` in `run-state`. Starea e in `run-state` (docs.jsonl, out/jobs.jsonl, run_summary.json).
 - Nu scrie nicaieri in afara de acest repo. `scrape.yml` (cron zilnic mostenit, putea scrie in API) a fost scos din cron, ramane doar manual.
 - Neverificat: daca ANAF/site-urile raspund de pe IP-urile GitHub, minutele gratuite (repo privat: 2000/luna) si regulile GitHub pentru rulari lungi.
 
 
 ## Transfer / predare (2026-11-29)
-- Redenumit DerKaiser -> Konig (nume repo ASCII: `Konig`; nume afisat: K?nig). Fisiere: `.github/workflows/konig-run.yml`, `KONIG.md`, `scraper/konig.py`; identificator `konig-python-scraper`; user agent `Konig-peViitor/0.1`.
+- Proiectul se numeste inviitor-crawler (repo, workflow, user agent). Fisiere: `.github/workflows/crawler-run.yml`, `CRAWLER.md`, `scraper/crawler.py`; identificatorul vechi din documentele de firma, `konig-python-scraper`, ramane recunoscut si e migrat la linkul workflow-ului.
 - Pauza in Actions: variabila de repo `KONIG_PAUSE=true` (fosta `DERKAISER_PAUSE`) sau fisierul `STOP` pe branch-ul `run-state`. Branch-ul `run-state` (orphan, force-push) tine starea rularii: se pastreaza la transfer.
 - Teste: `py -m pytest -q` -> 601 trecute, 12 sarite.
 - Ramane DRY-RUN: nu scrie in peViitor/Solr/nicio baza. Portalurile (BestJobs, eJobs, OLX, Publi24, Lajumate, Undelucram) doar cu permisiune scrisa. Fara ocolire de Cloudflare/bot-detection. GDPR: minimizare date.

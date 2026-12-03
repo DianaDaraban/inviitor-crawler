@@ -1,4 +1,4 @@
-# db/ — baza de date a joburilor König
+# db/ — baza de date a joburilor inviitor-crawler
 
 Doua variante, cu aceleasi reguli de date:
 

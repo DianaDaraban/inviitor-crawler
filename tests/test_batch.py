@@ -1,11 +1,11 @@
-"""Tests for scraper.batch + scraper.konig: resumable, dry-run, streaming."""
+"""Tests for scraper.batch + scraper.crawler: resumable, dry-run, streaming."""
 
 import json
 from datetime import date
 
 import pytest
 
-from scraper import batch, konig
+from scraper import batch, crawler
 from scraper import sources as src
 
 TODAY = date(2026, 11, 13)
@@ -157,7 +157,7 @@ def test_cli_runs_a_list_and_exits_zero(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(src, "_default_lookup", Lookup())
     cifs = tmp_path / "cifs.txt"
     cifs.write_text("# test\n10\n20\n", encoding="utf-8")
-    code = konig.main(["--cifs", str(cifs), "--out", str(tmp_path / "out"), "--pause", "0"])
+    code = crawler.main(["--cifs", str(cifs), "--out", str(tmp_path / "out"), "--pause", "0"])
     assert code == 0
     assert json.loads(capsys.readouterr().out)["counts_overall"] == {"ok": 2}
 
@@ -167,7 +167,7 @@ def test_cli_exits_two_when_aborted(tmp_path, monkeypatch):
     monkeypatch.setattr(src, "_default_lookup", down)
     cifs = tmp_path / "cifs.txt"
     cifs.write_text("\n".join(str(i) for i in range(1, 6)), encoding="utf-8")
-    code = konig.main(["--cifs", str(cifs), "--out", str(tmp_path / "out"), "--pause", "0", "--max-unavailable", "3"])
+    code = crawler.main(["--cifs", str(cifs), "--out", str(tmp_path / "out"), "--pause", "0", "--max-unavailable", "3"])
     assert code == 2
 
 

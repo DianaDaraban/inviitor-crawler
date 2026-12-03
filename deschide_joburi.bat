@@ -1,5 +1,5 @@
 @echo off
-rem Deschide cautarea de joburi Konig in browser (pagina merge doar pe acest calculator).
+rem Deschide cautarea de joburi inviitor-crawler in browser (pagina merge doar pe acest calculator).
 cd /d "%~dp0"
 if not exist konig.db (
   echo Construiesc baza de date din joburile gasite...

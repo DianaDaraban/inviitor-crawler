@@ -1,4 +1,4 @@
-"""Konig batch runner (phase 2): many firms, dry-run only, resumable.
+"""inviitor-crawler batch runner (phase 2): many firms, dry-run only, resumable.
 
 Writes ONLY local files; there is no Solr/peViitor write anywhere in this module.
 

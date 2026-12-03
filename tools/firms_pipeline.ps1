@@ -14,7 +14,7 @@ while ($true) {
   $alive = -not $b.HasExited
   if (Test-Path run_firme\full\docs.jsonl) {
     py tools\firms_extract_site.py > run_firme\full\extract_log.txt
-    py -m scraper.konig --jobs run_firme\full\docs_site.jsonl --out run_firme\full\out --workers 6 --interval 3 --learn --no-render --recipes run_firme\full\recipes --cache run_firme\full\cache >> run_firme\full\jobs_log.txt 2>> run_firme\full\jobs_err.txt
+    py -m scraper.crawler --jobs run_firme\full\docs_site.jsonl --out run_firme\full\out --workers 6 --interval 3 --learn --no-render --recipes run_firme\full\recipes --cache run_firme\full\cache >> run_firme\full\jobs_log.txt 2>> run_firme\full\jobs_err.txt
   }
   if (-not $alive) { break }
   Start-Sleep -Seconds 600

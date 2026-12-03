@@ -1,4 +1,4 @@
-"""Konig jobs layer: find a firm's own job ads, each with its own ad link.
+"""inviitor-crawler jobs layer: find a firm's own job ads, each with its own ad link.
 
 Independent of peViitor and of the fleet. Sources, cleanest first:
 
@@ -14,7 +14,7 @@ Output format = the fleet's job format (``job_title``, ``job_link``, ``company``
 Everything here is pure (text in, jobs out) except ``scrape_company_jobs``, whose network access
 is injected (``get``), so the whole module is testable offline. ATS payload shapes other than
 Greenhouse/Lever follow public community references and must be re-checked on a live response
-before relying on them (see KONIG.md).
+before relying on them (see CRAWLER.md).
 """
 
 from __future__ import annotations

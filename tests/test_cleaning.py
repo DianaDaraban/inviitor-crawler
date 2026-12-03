@@ -1,4 +1,4 @@
-"""Regression tests for the QA issues #7-#19 (peviitor-scrapers/Konig): every case below is a real title or page from the report."""
+"""Regression tests for the QA issues #7-#19 (peviitor-scrapers/inviitor-crawler): every case below is a real title or page from the report."""
 import pytest
 
 from scraper import cleaning as C

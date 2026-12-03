@@ -1,4 +1,4 @@
-﻿# König
+﻿# inviitor-crawler
 
 Scraper Python **multi-companie** pentru peViitor, derivat din Brewtality 3:16 (`scraper-py/`).
 Stare: **doar local**, nepublicat. Nu exista repo GitHub, nu s-a facut push.
@@ -65,7 +65,7 @@ Stare: **doar local**, nepublicat. Nu exista repo GitHub, nu s-a facut push.
   (la fel `Mun.`/`Ors.`); `MUNICIPIUL BUCURESTI` cu sedila -> `Municipiul Bucuresti`.
 
 ### F2 (inchisa, cu rezerve)
-Mod multi-firma: `py -m scraper.konig --cifs lista.txt --out folder` (doar local, dry-run).
+Mod multi-firma: `py -m scraper.crawler --cifs lista.txt --out folder` (doar local, dry-run).
 - **Test live:** 56 intrari (46 CIF-uri din flota + murdarii + duplicate), proces ucis dupa 45 s
   (15 firme facute), reluat: 15 sarite, 0 refacute, 0 pierdute, 46 documente unice, toate cu id pe 8 cifre
   si status activ; 'abc' si '12-34' raportate invalid.
@@ -84,7 +84,7 @@ Mod multi-firma: `py -m scraper.konig --cifs lista.txt --out folder` (doar local
 
 `scraper/reconcile.py` decide ce s-ar face cu fiecare firma fata de documentele deja existente
 (doar planificare; nu citeste si nu scrie in Solr). Folosire:
-`py -m scraper.konig --cifs lista.txt --out folder --existing existente.jsonl` => `plan.jsonl` + `plan` in `report.json`.
+`py -m scraper.crawler --cifs lista.txt --out folder --existing existente.jsonl` => `plan.jsonl` + `plan` in `report.json`.
 
 Reguli, in ordine:
 1. niciun document pentru acest CUI -> `create`
@@ -96,7 +96,7 @@ Reguli, in ordine:
 7. al nostru / Inviitor, cu diferente -> `update` + lista campurilor
 
 **De decis cu Sebi:** documentele create de Inviitor (`inviitor-ro-nodejs-scraper`) sunt acum considerate
-actualizabile (König ii preia rolul). Daca nu, se scot din `DEFAULT_UPDATABLE`.
+actualizabile (inviitor-crawler ii preia rolul). Daca nu, se scot din `DEFAULT_UPDATABLE`.
 
 **Test de uzura F4 (simulat, nu pe Solr real):** 1.000 firme CUI pe 7 cifre, 6 situatii amestecate:
 0 decizii diferite de adevarul-de-referinta, 0 documente straine care ar fi modificate, 0 dubluri create
@@ -145,31 +145,31 @@ Neverificat live: formele Workable/Recruitee/SmartRecruiters/Personio; sursa de 
 
 ## Publicare in peViitor (2026-11-29, `scraper/go_live.py`)
 
-Din 2026-11-29 Konig scrie joburile in peViitor (nu mai e doar dry-run pentru joburi). Repo-ul e in organizatia `peviitor-scrapers`.
-- Cum: `python -m scraper.go_live --state <state> --ledger <folder>` (in Actions: pasul „Publish to peViitor" din `konig-run.yml`, la fiecare felie).
+Din 2026-11-29 inviitor-crawler scrie joburile in peViitor (nu mai e doar dry-run pentru joburi). Repo-ul e in organizatia `peviitor-scrapers`.
+- Cum: `python -m scraper.go_live --state <state> --ledger <folder>` (in Actions: pasul „Publish to peViitor" din `crawler-run.yml`, la fiecare felie).
   Foloseste `api.upsert_jobs` (POST /v1/scraper/jobs/upload/, fara cheie, ca scraperele Brewtality).
 - Curatare la standard: company MAJUSCULE, CIF pe 8 cifre, locatia = localitate romaneasca exacta cu diacritice cu virgula (altfel `Romania`),
   workmode doar remote/on-site/hybrid, un job per URL, titlu fara HTML si max 200 caractere.
 - Protectii (firma sarita si scrisa in log, nu se trimite nimic): are scraper in flota sau rezervare activa (lista din repo-ul evidentei; daca nu se
-  poate citi, nu se publica nimic); peViitor are deja joburi pentru CIF cu URL-uri care nu sunt ale lui Konig; interogarea API pica.
+  poate citi, nu se publica nimic); peViitor are deja joburi pentru CIF cu URL-uri care nu sunt ale lui inviitor-crawler; interogarea API pica.
   API-ul raspunde 404 „No jobs for CIF" pentru o firma fara joburi: asta inseamna firma libera.
 - Evidenta: branch-ul `publish-state` (publish_state.json = ce s-a publicat, publish_log.jsonl = fiecare trimitere).
 - Oprire: variabila de repo `KONIG_PUBLISH=false` (opreste doar publicarea) sau `KONIG_PAUSE=true` (opreste tot).
-- Documente de companie (decizia lui Mihai, 2026-11-29): Konig creeaza si compania, ca din companie sa se ajunga la joburile ei (legatura = CIF: `company.id` = `job.cif`). Compania se face din cautarea lui Konig: ANAF (nume, adresa, status) + site-ul gasit; una care exista deja in peViitor (GET /v1/company/?cif=) nu se suprascrie niciodata; firma inactiva sau cu document invalid nu se scrie (nici joburile ei). Oprire: `--no-companies`.
-Joburile disparute de pe site nu sunt sterse de Konig.
+- Documente de companie (decizia lui Mihai, 2026-11-29): inviitor-crawler creeaza si compania, ca din companie sa se ajunga la joburile ei (legatura = CIF: `company.id` = `job.cif`). Compania se face din cautarea lui inviitor-crawler: ANAF (nume, adresa, status) + site-ul gasit; una care exista deja in peViitor (GET /v1/company/?cif=) nu se suprascrie niciodata; firma inactiva sau cu document invalid nu se scrie (nici joburile ei). Oprire: `--no-companies`.
+Joburile disparute de pe site nu sunt sterse de inviitor-crawler.
 - Neacoperit: titlurile ALL UPPER (49%, decizie pendinte cu Ale) raman cum sunt pe site.
 
 
 ## Curatare la radacina (2026-12-03, issue-urile QA #7-#19 ale lui ale23yfm)
 
 Un singur modul, `scraper/cleaning.py`, folosit de `go_live.clean_job` (inainte de publicare) si de `jobs.confirm_ad` (cand se accepta o pagina ca anunt):
-- **scraperFile** (#7) = linkul workflow-ului (`https://github.com/peviitor-scrapers/Konig/actions/workflows/konig-run.yml`), ca la toate scraperele din flota. Numele vechi `konig-python-scraper` ramane recunoscut ca „al nostru" si e migrat de `reconcile`; documentele deja create se repara cu `python -m scraper.go_live --state ... --ledger ... --repair-companies`.
+- **scraperFile** (#7) = linkul workflow-ului (`https://github.com/peviitor-scrapers/inviitor-crawler/actions/workflows/crawler-run.yml`), ca la toate scraperele din flota. Numele vechi `konig-python-scraper` ramane recunoscut ca „al nostru" si e migrat de `reconcile`; documentele deja create se repara cu `python -m scraper.go_live --state ... --ledger ... --repair-companies`.
 - **Titlu** (#17, #18, #19, #14): entitati HTML decodate (`F&amp;A` -> `F&A`), butoane lipite scoase („Aplica ->", „View role", „Vezi detalii"), salariul scos din titlu si pus in campul `salary` (`2250 EUR net`), workmode scos din titlu si pus in `workmode`, „Location: Cluj / Bihor County" taiat din titlu si pus in `location`, emoji decorative scoase. Salariul se citeste si de pe pagina anuntului (langa „salariu").
 - **Nu e job** (#8, #10, #11, #12, #14, #16, #13): titlu = data, pret, antet „N locuri de munca gasite pentru ...", produs/specificatie, apartament, articol de blog, oferta de excursie; URL in `/products/`, `/blog/` etc.; pagina cu date structurate Product/Article/RealEstateListing sau cuvinte de magazin/blog/imobiliare. `confirm_ad` cere acum cel putin un cuvant „tare" de anunt (responsabilitati, cerinte, oferim, salariu...), nu doar „aplica"/„experienta".
 - **Nu e in Romania** (#9, #15): tara/oras strain in titlu („pentru Olanda", „..., Franta"), in locatie sau in calea URL (`/locuri_de_munca/olanda/`), „work and travel", J-1, au pair.
 - Verificat pe 4.294 de joburi reale din `run-state`: 314 respinse (tari straine, produse, apartamente, articole, antete, butoane), 78+ titluri curatate, fara pierderi pe firmele cu anunturi reale (ANOFM, Hidroserv „Concurs extern ... 09.12.2026" pastrate).
-- Joburile deja publicate si acum respinse: `python -m scraper.go_live --state ... --ledger ... --purge-rejected [--preview]` (sterge doar URL-uri publicate de Konig). Titluri/salariu/workmode mai bune pe joburi deja publicate: `--refresh`. Ambele sunt optionale, nu ruleaza singure.
+- Joburile deja publicate si acum respinse: `python -m scraper.go_live --state ... --ledger ... --purge-rejected [--preview]` (sterge doar URL-uri publicate de inviitor-crawler). Titluri/salariu/workmode mai bune pe joburi deja publicate: `--refresh`. Ambele sunt optionale, nu ruleaza singure.
 - Lista de firme rezervate/cu scraper se citeste acum din `TheTatu13/white-gate` (repo-ul de evidenta a iesit din organizatie).
 
 ### Curatare automata (2026-12-03)
-Go_live sterge singur, la fiecare rulare, joburile publicate de Konig pe care curatarea le respinge acum (fara flag). O firma ramasa fara niciun job valid e logata ca `firm-excluded` si nu mai primeste nimic. Plafon de siguranta: daca o singura rulare ar sterge peste 10% din ce a publicat Konig (si peste 50 de joburi), nu se sterge nimic si se logheaza `purge-aborted` (de obicei e o regula gresita). `--no-purge` opreste stergerea. Documentele de firma deja create nu se sterg automat (API-ul nu are stergere de firma): apar in log ca `firm-excluded`.
+Go_live sterge singur, la fiecare rulare, joburile publicate de inviitor-crawler pe care curatarea le respinge acum (fara flag). O firma ramasa fara niciun job valid e logata ca `firm-excluded` si nu mai primeste nimic. Plafon de siguranta: daca o singura rulare ar sterge peste 10% din ce a publicat inviitor-crawler (si peste 50 de joburi), nu se sterge nimic si se logheaza `purge-aborted` (de obicei e o regula gresita). `--no-purge` opreste stergerea. Documentele de firma deja create nu se sterg automat (API-ul nu are stergere de firma): apar in log ca `firm-excluded`.

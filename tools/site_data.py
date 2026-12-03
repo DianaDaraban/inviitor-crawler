@@ -1,8 +1,8 @@
-"""Data for the Konig site (static, GitHub Pages).
+"""Data for the inviitor-crawler site (static, GitHub Pages).
 
     python tools/site_data.py --state state_repo --konig evidenta/data/konig --out site/data
 
-Reads the Konig run state (``out/jobs.jsonl``, ``docs_site.jsonl``) and the evidence repo's per-county firm lists
+Reads the inviitor-crawler run state (``out/jobs.jsonl``, ``docs_site.jsonl``) and the evidence repo's per-county firm lists
 (``data/konig/<category>/<county>.csv.gz``, ANAF-checked), and writes three small files the page loads:
 ``jobs.json`` (jobs found, cleaned to the peViitor standard, one firm per URL), ``firms.json`` (firms with a website)
 and ``meta.json`` (counts and dates). No personal data: firms and public job ads only.
@@ -80,7 +80,7 @@ def effective_state(state: Path) -> Path:
 def build(state: Path, konig_dir: Path, out: Path) -> dict:
     state = effective_state(state)
     jobs_by_cif = go_live.load_jobs(state / "out" / "jobs.jsonl")
-    # the day Konig found each ad (the cleaned job carries the cleaning day, which would always read "today")
+    # the day inviitor-crawler found each ad (the cleaned job carries the cleaning day, which would always read "today")
     found_on: dict[str, str] = {}
     for raw in read_jsonl(state / "out" / "jobs.jsonl"):
         day = str(raw.get("date") or "")[:10]

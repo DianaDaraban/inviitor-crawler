@@ -123,7 +123,7 @@ def default_commands(state: Path) -> tuple[list[str], list[str]]:
     py = sys.executable
     bridge = [py, "-u", "-m", "scraper.bridge", "--firms", str(state / "firms_active.jsonl"), "--out", str(state / "docs.jsonl"),
               "--min-employees", "1", "--workers", "40", "--interval", "2"]
-    jobs = [py, "-u", "-m", "scraper.konig", "--jobs", str(state / "docs_site.jsonl"), "--out", str(state / "out"),
+    jobs = [py, "-u", "-m", "scraper.crawler", "--jobs", str(state / "docs_site.jsonl"), "--out", str(state / "out"),
             "--workers", "6", "--interval", "3", "--learn", "--no-render", "--recipes", str(state / "recipes")]
     return bridge, jobs
 
@@ -232,7 +232,7 @@ def run(state: str | Path, minutes: float, *, bridge_cmd: list[str] | None = Non
 
 def main(argv: list[str] | None = None) -> int:
     """CLI used by the workflow: prints the result as JSON and sets ``finished`` for the next step."""
-    ap = argparse.ArgumentParser(description="time-boxed, resumable Konig run for GitHub Actions (dry-run)")
+    ap = argparse.ArgumentParser(description="time-boxed, resumable inviitor-crawler run for GitHub Actions (dry-run)")
     ap.add_argument("--state", required=True)
     ap.add_argument("--minutes", type=float, default=330)
     ap.add_argument("--max-runs", type=int, default=40, help="stop continuing after this many runs (safety net)")

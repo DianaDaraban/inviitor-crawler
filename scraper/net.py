@@ -1,4 +1,4 @@
-"""Polite, resilient HTTP for Konig (the safety net under every layer).
+"""Polite, resilient HTTP for inviitor-crawler (the safety net under every layer).
 
 * one request at a time PER HOST, at least ``interval`` seconds apart (hosts run in parallel),
 * retry with full-jitter exponential backoff on timeouts / connection errors / 429 / 5xx (``Retry-After`` honoured),
@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Callable
 from urllib.parse import urlsplit
 
-USER_AGENT = "Konig-peViitor/0.1 (volunteer project; github.com/thetatu13)"
+USER_AGENT = "inviitor-crawler/0.1 (volunteer project; github.com/thetatu13)"
 RETRY_STATUS = {429, 500, 502, 503, 504}
 MAX_READ = 64_000_000
 
