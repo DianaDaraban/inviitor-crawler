@@ -125,7 +125,9 @@ def default_commands(state: Path) -> tuple[list[str], list[str]]:
               "--min-employees", "1", "--workers", "40", "--interval", "2"]
     jobs = [py, "-u", "-m", "scraper.crawler", "--jobs", str(state / "docs_site.jsonl"), "--out", str(state / "out"),
             "--workers", "6", "--interval", "3", "--learn", "--no-render", "--recipes", str(state / "recipes"),
-            "--schedule", str(state / "schedule.json")]
+            "--schedule", str(state / "schedule.json"),
+            # conditional GET: pages unchanged since the last run answer 304 (no body, no load on the site)
+            "--cache", str(state / "cache")]
     return bridge, jobs
 
 

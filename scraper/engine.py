@@ -104,6 +104,21 @@ class FirmCtx:
 
 # ---------- crawl (shared by the broader layers) ----------
 
+def _careers_from_sitemap(ctx: FirmCtx, limit: int) -> list[str]:
+    """Careers pages announced by the site's own sitemap, for sites whose homepage has no usable careers link (1-3 requests)."""
+    root = ctx.site.rstrip("/")
+    try:
+        found, subs = J.sitemap_career_urls(ctx.get(root + "/sitemap.xml"), ctx.site, limit)
+        for sub_url in ([] if found else subs):
+            more, _ = J.sitemap_career_urls(ctx.get(sub_url), ctx.site, limit)
+            found = found or more
+        return found
+    except BudgetExceeded:
+        raise
+    except Exception:  # noqa: BLE001 - no sitemap / blocked by robots is the usual case, not an error
+        return []
+
+
 def crawl(ctx: FirmCtx, max_careers: int = 4, max_second_level: int = 3) -> None:
     """Fetch the homepage and the careers pages once per firm (recipe URLs first, else links found on the homepage) into `ctx.pages`."""
     if ctx.crawled:
@@ -111,6 +126,8 @@ def crawl(ctx: FirmCtx, max_careers: int = 4, max_second_level: int = 3) -> None
     ctx.crawled = True
     home = ctx.get(ctx.site)
     urls = list(ctx.recipe.get("careers_urls") or []) or J.find_careers_links(home, ctx.site, limit=max_careers)
+    if not urls:
+        urls = _careers_from_sitemap(ctx, max_careers)
     for url in urls:
         try:
             ctx.get(url)

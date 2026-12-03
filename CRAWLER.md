@@ -189,3 +189,23 @@ Go_live sterge singur, la fiecare rulare, joburile publicate de inviitor-crawler
 **Gold set**: `python tools/goldset.py --jobs state_repo/out/jobs.jsonl --out gold.csv` scoate un esantion stratificat; completezi coloana `label` (`ok` / `bad`), apoi `python tools/eval_gold.py gold.csv --population gold.csv.population.json` arata precizia si recall-ul pentru fiecare prag si cel mai mic prag cu precizie >= 98%. Etichetarea e munca omului: pana atunci pragurile sunt estimari.
 
 **Teste de regresie**: `tests/fixtures/qa/rows.jsonl` + `tests/test_qa_regression.py` tin randurile reale din issue-urile QA #8-#20; o schimbare de filtru care readuce unul dintre ele pica testul.
+
+## Eficienta si acoperire (ce e activ, ce e oprit)
+
+Activ in rularea programata:
+
+- **ATS**: Greenhouse, Lever (US si EU: `jobs.eu.lever.co` -> `api.eu.lever.co`), Ashby (`api.ashbyhq.com/posting-api`),
+  Workable, Recruitee, SmartRecruiters, Personio, Workday. Un feed ATS inlocuieste tot crawl-ul HTML al firmei.
+- **Sitemap**: cand pagina principala nu are niciun link de cariere, se citeste `/sitemap.xml` (cel mult 1 index + 1 sub-sitemap,
+  doar URL-uri de pe acelasi domeniu, `<loc>` citit cu regex, fara parser XML).
+- **GET conditionat**: cache-ul de pagini (`state/cache`, pastrat intre rulari cu `actions/cache`) retine `ETag` /
+  `Last-Modified`; dupa expirarea TTL (24h) pagina se reverifica si un `304` nu aduce corp si nu incarca site-ul
+  (`net.not_modified` in raport). Intrarile mai vechi de 14 zile se sterg.
+
+Oprit (se porneste explicit, nu e nevoie de el acum):
+
+- **`--shard K/N`**: imparte firmele in N parti stabile (CRC32 pe CIF) pentru runneri paraleli. Folositi-l doar daca o felie
+  de 6 ore nu mai ajunge; fiecare runner are propriul `--out`/`--schedule`.
+- **Randare JavaScript**: `--no-render` in Actions (nu exista Chrome/Edge garantat); ruleaza doar local cu `CRAWLER_BROWSER`.
+- **Filtrul LLM** pe zona de carantina (0.45-0.75): neconstruit; `--quality-gate strict` tine doar acolo anunturile nesigure.
+

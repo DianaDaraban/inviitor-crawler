@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import random
 import threading
 import time
@@ -90,7 +91,7 @@ class Net:
         self._fails: dict[str, int] = {}
         self._robots: dict[str, urllib.robotparser.RobotFileParser | None] = {}
         self.host_stats: dict[str, dict] = {}
-        self.stats = {"requests": 0, "retries": 0, "cache_hits": 0, "blocked": 0, "circuit_open": 0}
+        self.stats = {"requests": 0, "retries": 0, "cache_hits": 0, "not_modified": 0, "blocked": 0, "circuit_open": 0}
         if self.cache_dir:
             self.cache_dir.mkdir(parents=True, exist_ok=True)
 
@@ -127,6 +128,10 @@ class Net:
         Path(path).write_text(json.dumps(self.host_stats, separators=(",", ":")), encoding="utf-8")
 
     def _request(self, method: str, url: str, body: bytes | None = None, headers: dict | None = None) -> tuple[int, bytes]:
+        status, _hdrs, data = self._request3(method, url, body, headers)
+        return status, data
+
+    def _request3(self, method: str, url: str, body: bytes | None = None, headers: dict | None = None) -> tuple[int, dict, bytes]:
         host = urlsplit(url).netloc.lower()
         if self._fails.get(host, 0) >= self.breaker_threshold:
             self.stats["circuit_open"] += 1
@@ -156,7 +161,7 @@ class Net:
                 self._fails[host] = self._fails.get(host, 0) + 1
                 raise HTTPFail(status, url)
             self._fails[host] = 0
-            return status, data[: self.max_bytes]
+            return status, {k.lower(): v for k, v in resp_headers.items()}, data[: self.max_bytes]
         self._fails[host] = self._fails.get(host, 0) + 1
         raise NetError(f"{host}: {last_err.__class__.__name__ if last_err else 'failed'}")
 
@@ -194,11 +199,23 @@ class Net:
         if not self.allowed(url):
             self.stats["blocked"] += 1
             raise Blocked(url)
-        status, data = self._request("GET", url)
+        stale, meta = self._cache_stale(url)
+        extra = {}
+        if stale is not None:  # expired entry: ask the server whether it changed (304 = no body, no load)
+            if meta.get("etag"):
+                extra["If-None-Match"] = meta["etag"]
+            if meta.get("last_modified"):
+                extra["If-Modified-Since"] = meta["last_modified"]
+        status, hdrs, data = self._request3("GET", url, None, extra or None)
+        if status == 304 and stale is not None:
+            self.stats["not_modified"] += 1
+            self._cache_touch(url)
+            return stale
         if status >= 400:
             raise HTTPFail(status, url)
         text = data.decode("utf-8", "replace")
-        self._cache_write(url, text)
+        self._cache_write(url, text, {"etag": hdrs.get("etag", ""), "last_modified": hdrs.get("last-modified", ""),
+                                      "sha1": hashlib.sha1(data).hexdigest()})
         return text
 
     def post_json(self, url: str, body: dict) -> dict:
@@ -233,12 +250,42 @@ class Net:
                 return None
         return None
 
-    def _cache_write(self, url: str, text: str) -> None:
+    def _meta_path(self, url: str) -> Path | None:
+        p = self._cache_path(url)
+        return p.with_suffix(".meta.json") if p else None
+
+    def _cache_stale(self, url: str) -> tuple[str | None, dict]:
+        """An expired cache entry and its validators (ETag / Last-Modified), for a conditional GET."""
+        p, m = self._cache_path(url), self._meta_path(url)
+        if not (p and m and p.exists() and m.exists()):
+            return None, {}
+        try:
+            meta = json.loads(m.read_text(encoding="utf-8"))
+            if not (meta.get("etag") or meta.get("last_modified")):
+                return None, {}
+            return p.read_text(encoding="utf-8"), meta
+        except (OSError, ValueError):
+            return None, {}
+
+    def _cache_touch(self, url: str) -> None:
+        p = self._cache_path(url)
+        if p:
+            try:
+                os.utime(p, None)
+            except OSError:
+                pass
+
+    def _cache_write(self, url: str, text: str, meta: dict | None = None) -> None:
         p = self._cache_path(url)
         if p:
             try:
                 tmp = p.with_suffix(".tmp")
                 tmp.write_text(text, encoding="utf-8")
                 tmp.replace(p)
+                m = self._meta_path(url)
+                if meta and (meta.get("etag") or meta.get("last_modified")):
+                    m.write_text(json.dumps(meta), encoding="utf-8")
+                elif m.exists():
+                    m.unlink()
             except OSError:
                 pass

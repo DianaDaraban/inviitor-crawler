@@ -64,6 +64,14 @@ jobs:
           git clone --depth 1 --branch run-state "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" state_repo \
             || { echo "::error::branch run-state does not exist: seed it first (tools/seed_run_state.ps1)"; exit 1; }
 
+      - name: Page cache (conditional GET between runs)
+        if: steps.gate.outputs.go == 'true'
+        uses: actions/cache@v4
+        with:
+          path: state_repo/cache
+          key: crawler-net-${{ github.run_id }}
+          restore-keys: crawler-net-
+
       - name: Cycle check (scheduled runs only)
         id: cycle
         if: steps.gate.outputs.go == 'true'
@@ -117,6 +125,10 @@ jobs:
         if: always() && steps.gate.outputs.go == 'true' && steps.cycle.outputs.skip != 'true' && hashFiles('pub_repo/alerts.json') != ''
         continue-on-error: true
         run: python tools/alert_issue.py --alerts pub_repo/alerts.json --repo "${{ github.repository }}"
+
+      - name: Prune page cache (older than 14 days)
+        if: always() && steps.gate.outputs.go == 'true'
+        run: find state_repo/cache -type f -mtime +14 -delete 2>/dev/null || true
 
       - name: Save state
         if: always() && steps.gate.outputs.go == 'true' && steps.cycle.outputs.skip != 'true'

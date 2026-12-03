@@ -33,6 +33,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--render-parallel", type=int, default=2, help="--jobs: browsers running at once")
     parser.add_argument("--recipes", default=None, help="--jobs: folder with per-firm recipes <cif>.json (the smallest doll)")
     parser.add_argument("--schedule", default=None, help="--jobs: schedule.json for adaptive re-crawl (firms that keep coming back empty are visited less and less often)")
+    parser.add_argument("--shard", default=None, metavar="K/N", help="--jobs: only the firms of shard K out of N (1-based, stable per CIF); for parallel runners, off by default")
     parser.add_argument("--cache", default=None, help="--jobs: folder to cache fetched pages (reruns do not refetch)")
     parser.add_argument("--seeds", default=None, help="file with seed queries for --discover (default: the 42 counties)")
     parser.add_argument("--cifs", required=False, help="file with one CIF per line (# comments allowed)")
@@ -57,12 +58,24 @@ def main(argv: list[str] | None = None) -> int:
 
         from .render import Renderer
 
+        jobs_src = args.jobs
+        if args.shard:
+            from . import shard
+
+            try:
+                k, n = shard.parse_shard(args.shard)
+            except ValueError as exc:
+                parser.error(str(exc))
+            jobs_src = str(__import__("pathlib").Path(args.out) / f"docs_shard_{k}of{n}.jsonl")
+            kept, total = shard.filter_docs(args.jobs, jobs_src, k, n)
+            print(f"shard {k}/{n}: {kept} of {total} firms", flush=True)
+
         net = Net(interval=args.interval, cache_dir=args.cache, max_bytes=40_000_000)  # big ATS feeds must not be cut (invalid JSON)
         renderer = None if args.no_render else Renderer(allowed=net.allowed, max_parallel=args.render_parallel)
         if renderer is not None and not renderer.available:
             print("no Chrome/Edge found: JavaScript rendering is off (set CRAWLER_BROWSER to a browser .exe)")
             renderer = None
-        rep = publish.run_jobs(args.jobs, args.out, websites=sites, max_firms=args.max, net=net, workers=args.workers,
+        rep = publish.run_jobs(jobs_src, args.out, websites=sites, max_firms=args.max, net=net, workers=args.workers,
                                recipes_dir=args.recipes or ("recipes" if args.learn else None), render=renderer, learn=args.learn,
                                schedule=Schedule(args.schedule) if args.schedule else None)
         rep["net"] = net.stats

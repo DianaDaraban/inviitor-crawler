@@ -369,6 +369,29 @@ def find_careers_links(page_html: str, base_url: str, limit: int = 5) -> list[st
     return found[:limit]
 
 
+def sitemap_career_urls(xml_text: str, base_url: str, limit: int = 4) -> tuple[list[str], list[str]]:
+    """From a sitemap (or sitemap index): (career-looking page URLs on the firm's own host, sub-sitemaps worth opening).
+    Shallow paths first (``/cariere`` before ``/cariere/dev-123``); ``<loc>`` is read with a regex, never an XML parser
+    (no entity expansion on untrusted input)."""
+    host = urllib.parse.urlsplit(base_url).netloc.lower().removeprefix("www.")
+    pages, subs = [], []
+    for m in re.finditer(r"<loc>\s*(?:<!\[CDATA\[)?\s*([^<\]\s]+)", (xml_text or "")[:3_000_000], re.I):
+        raw = _html.unescape(m.group(1))
+        parts = urllib.parse.urlsplit(raw)
+        if parts.scheme not in ("http", "https") or parts.netloc.lower().removeprefix("www.") != host:
+            continue
+        if parts.path.lower().endswith(".xml") or "sitemap" in parts.path.lower():
+            if _CAREER_WORDS.search(parts.path) or re.search(r"page|pagina", parts.path, re.I):
+                subs.append(raw)
+            continue
+        if _CAREER_WORDS.search(parts.path):
+            url = normalize_link(raw)
+            if url and url not in pages:
+                pages.append(url)
+    pages.sort(key=lambda u: urllib.parse.urlsplit(u).path.strip("/").count("/"))
+    return pages[:limit], subs[:2]
+
+
 # ---------- generic listing scraper (confirmed on the ad page) ----------
 
 _STOP_TOKENS = {
