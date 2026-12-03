@@ -31,3 +31,4 @@ crawler.zip
 !scraper/reconcile.py
 
 site/data/
+!tests/fixtures/**/*.jsonl
