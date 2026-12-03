@@ -27,6 +27,8 @@ import urllib.parse
 import xml.etree.ElementTree as ET
 from typing import Callable, Iterable
 
+from . import cleaning
+
 COUNTRY = "Romania"
 TRACKING = re.compile(r"^(utm_|gclid|fbclid|gh_src|lever-source|source$|ref$|trk)", re.I)
 
@@ -380,6 +382,8 @@ _JOB_PATH = re.compile(r"/(job|jobs|joburi|cariere|careers?|pozitii?|posturi?|of
 _AD_WORDS = ("responsabilit", "responsibilit", "cerinte", "requirements", "qualifications", "oferim", "we offer",
              "beneficii", "aplica", "apply", "candidat", "experienta", "experience", "program de lucru", "salariu",
              "contract de munca", "sarcini", "atributii", "descrierea jobului", "job description")
+_STRONG_WORDS = ("responsabilit", "responsibilit", "cerinte", "requirements", "qualifications", "oferim", "we offer", "beneficii",
+                 "atributii", "sarcini", "descrierea jobului", "job description", "program de lucru", "contract de munca", "salariu")
 _GENERIC_TITLES = {"cariere", "careers", "joburi", "jobs", "career", "job", "home", "acasa", "aplica acum", "apply now"}
 
 
@@ -444,22 +448,36 @@ def confirm_ad(company: str, ad_url: str, ad_html: str) -> dict | None:
     ld = extract_jobpostings(company, ad_html, ad_url)
     if ld:
         return ld[0]
-    title = _h1(ad_html)
-    if not title or len(title) > 120 or _ascii(title) in _GENERIC_TITLES or "|" in title or title.rstrip().endswith(".") or re.search(r"\.\s*(ro|com|eu|net|org)\b|www\.", title, re.I):
+    if cleaning.non_job_url(ad_url) or cleaning.foreign_url(ad_url):
+        return None  # /products/..., /blog/..., /locuri_de_munca/olanda/...
+    raw_title = _h1(ad_html)
+    cleaned = cleaning.clean_title(raw_title)  # no entities, buttons, salary, work mode or "Location:" in the title
+    title = cleaned.title
+    if not title or cleaning.non_job_title(title) or cleaning.foreign_reason(title):
+        return None  # a date, a price, a "N jobs found" header, an article / product / apartment, or a job abroad
+    if len(title) > 120 or _ascii(title) in _GENERIC_TITLES or "|" in title or title.rstrip().endswith(".") or re.search(r"\.\s*(ro|com|eu|net|org)\b|www\.", title, re.I):
         return None  # empty, generic or a site banner ("EDU . REGINAMARIA . RO"), not an ad title
     text = _ascii(html_to_text(re.sub(r"<(script|style)\b.*?</\1>", " ", ad_html or "", flags=re.S | re.I)))
+    if cleaning.non_job_page(ad_html, text) or cleaning.foreign_page(text):
+        return None  # shop / blog / real-estate page (generic words like "aplica" appear there too), or a job abroad
     words = sum(1 for w in _AD_WORDS if w in text)
+    strong = sum(1 for w in _STRONG_WORDS if w in text)
     slug = {t for t in re.findall(r"[a-z0-9]+", _ascii(urllib.parse.urlsplit(ad_url).path.rsplit("/", 1)[-1])) if len(t) >= 3}
     tokens = {t for t in re.findall(r"[a-z0-9]+", _ascii(title)) if len(t) >= 3}
     shared = tokens & slug
     overlap = bool(shared) and (len(shared) / len(tokens) >= 0.6 or slug <= tokens)
     id_slug = not re.search(r"[a-z]{4,}", _ascii(urllib.parse.urlsplit(ad_url).path.rsplit("/", 1)[-1]))  # /job/12345
     careers_ctx = bool(_CAREER_WORDS.search(urllib.parse.urlsplit(ad_url).path))  # /corporate/cariere/detalii/6886
-    if not ((overlap and words >= 2) or (id_slug and (words >= 5 or (careers_ctx and words >= 3)))):
+    if not ((overlap and words >= 2 and strong >= 1) or (id_slug and ((words >= 5 and strong >= 2) or (careers_ctx and words >= 3 and strong >= 1)))):
         return None
     city = infer_city(title) or single_city(text[:6000])
-    return {"job_title": title, "job_link": normalize_link(ad_url), "company": company, "country": COUNTRY,
-            "city": city or [], "county": county_of(city), "remote": infer_remote(title, text[:6000])}
+    remote = infer_remote(title, text[:6000]) or ([cleaned.workmode] if cleaned.workmode else [])
+    job = {"job_title": title, "job_link": normalize_link(ad_url), "company": company, "country": COUNTRY,
+           "city": city or [], "county": county_of(city), "remote": remote}
+    salary = cleaned.salary or cleaning.page_salary(re.sub(r"<(script|style)\b.*?</\1>", " ", ad_html or "", flags=re.S | re.I))
+    if salary:
+        job["salary"] = salary
+    return job
 
 
 def extract_listing_ads(company: str, pages: dict[str, str], site: str, get: Callable[[str], str], max_ads: int = 30) -> list[dict]:

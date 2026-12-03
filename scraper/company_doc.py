@@ -25,7 +25,10 @@ import re
 from datetime import date, datetime
 from typing import Any
 
-SCRAPER_FILE = "konig-python-scraper"
+#: peViitor convention (QA issue #7): scraperFile = link to the workflow of the scraper's repo, like every fleet scraper.
+SCRAPER_FILE = "https://github.com/peviitor-scrapers/Konig/actions/workflows/konig-run.yml"
+#: what Konig wrote before that convention; documents carrying it are still Konig's own.
+LEGACY_SCRAPER_FILE = "konig-python-scraper"
 CIF_WIDTH = 8
 STATUSES = ("activ", "suspendat", "inactiv", "radiat")
 

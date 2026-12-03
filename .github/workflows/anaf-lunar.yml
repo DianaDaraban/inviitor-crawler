@@ -70,7 +70,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Firm list (evidence repo)
-        run: git clone -q --depth 1 https://github.com/peviitor-scrapers/peviitor-evidenta.git evidenta
+        run: git clone -q --depth 1 https://github.com/TheTatu13/white-gate.git evidenta
 
       - name: Restore state (branch anaf-state)
         run: |

@@ -172,3 +172,73 @@ def test_junk_titles_and_aggregator_pages_are_not_jobs():
     assert publish.clean_job(_raw(url="https://www.ejobs.ro/user/locuri-de-munca/x")) is None
     for ok in ["Contabil", "Operator produc\u021bie", "Sales Engineer", "Aplicant suport clien\u021bi"]:
         assert publish.clean_job(_raw(title=ok)) is not None, ok
+
+
+# --- QA issues #7-#19: purge, refresh, repair ---------------------------------------------------------------------------
+
+def _state(st, published):
+    (st / "publish_state.json").write_text(json.dumps(published), encoding="utf-8")
+
+
+def _noop_upload(jobs):
+    return None
+
+
+def test_purge_deletes_only_published_jobs_that_the_cleaning_now_rejects(tmp_path):
+    st = _write(tmp_path, [_raw(), _raw(url="https://x.ro/j/2", title="Apartament 2 Camere")])
+    _state(st, {"01234567": ["https://x.ro/j/1", "https://x.ro/j/2", "https://x.ro/j/gone"]})
+    deleted = []
+    r = publish.run(st, companies=False, blocked={}, purge=True, delete=deleted.append,
+                    query=lambda c: {"numFound": 1, "docs": [{"url": "https://x.ro/j/1"}]}, upload=_noop_upload, sleep=lambda s: None)
+    assert deleted == ["https://x.ro/j/2"] and r["jobs_purged"] == 1  # "gone" vanished from the site: Konig never deletes those
+    state = json.loads((st / "publish_state.json").read_text(encoding="utf-8"))
+    assert state["01234567"] == ["https://x.ro/j/1", "https://x.ro/j/gone"]
+
+
+def test_purge_preview_deletes_nothing_and_blocked_firms_are_never_purged(tmp_path):
+    st = _write(tmp_path, [_raw(title="Apartament 2 Camere")])
+    _state(st, {"01234567": ["https://x.ro/j/1"]})
+    deleted = []
+    r = publish.run(st, companies=False, blocked={}, purge=True, preview=True, delete=deleted.append,
+                    query=lambda c: {"numFound": 0, "docs": []}, upload=_noop_upload, sleep=lambda s: None)
+    assert deleted == [] and r["jobs_purged"] == 1
+    r = publish.run(st, companies=False, blocked={"01234567": "reserved"}, purge=True, delete=deleted.append,
+                    query=lambda c: {"numFound": 0, "docs": []}, upload=_noop_upload, sleep=lambda s: None)
+    assert deleted == [] and r["jobs_purged"] == 0
+
+
+def test_refresh_resends_published_jobs_with_the_cleaned_fields(tmp_path):
+    st = _write(tmp_path, [_raw(title="Operator CNC - Remote 3000 EUR net")])
+    _state(st, {"01234567": ["https://x.ro/j/1"]})
+    docs = {"numFound": 1, "docs": [{"url": "https://x.ro/j/1"}]}
+    sent = []
+    publish.run(st, companies=False, blocked={}, query=lambda c: docs, upload=sent.extend, sleep=lambda s: None)
+    assert sent == []  # default: an already published job is left alone
+    publish.run(st, companies=False, blocked={}, refresh=True, query=lambda c: docs, upload=sent.extend, sleep=lambda s: None)
+    assert [(j["title"], j["workmode"], j["salary"]) for j in sent] == [("Operator CNC", "remote", "3000 EUR net")]
+    assert json.loads((st / "publish_state.json").read_text(encoding="utf-8"))["01234567"] == ["https://x.ro/j/1"]
+
+
+def test_refresh_never_touches_jobs_of_another_scraper(tmp_path):
+    st = _write(tmp_path, [_raw()])
+    sent = []
+    publish.run(st, companies=False, blocked={}, refresh=True, query=lambda c: {"numFound": 1, "docs": [{"url": "https://x.ro/j/1"}]},
+                upload=sent.extend, sleep=lambda s: None)  # nothing published by us: the existing job belongs to somebody else
+    assert sent == []
+
+
+def test_repair_companies_only_touches_documents_with_the_old_konig_name(tmp_path):
+    led = tmp_path / "led"
+    led.mkdir()
+    (led / "companies_state.json").write_text(json.dumps(["01234567", "00000002"]), encoding="utf-8")
+    live = {"01234567": {"id": "01234567", "scraperFile": "konig-python-scraper", "website": ["https://x.ro"]},
+            "00000002": {"id": "00000002", "scraperFile": "https://github.com/x/y/actions/workflows/scrape.yml"}}
+    put = []
+    rec = {"01234567": {"name": "ACME SRL", "address": "Municipiul Arad, Arad", "inactive": False}}
+    r = publish.repair_companies(led, fetch=lambda c: live[c], anaf=lambda cifs, today: rec, put_company=put.append, sleep=lambda s: None)
+    assert (r["checked"], r["mine"], r["repaired"]) == (2, 1, 1)
+    assert put[0]["id"] == "01234567" and put[0]["website"] == ["https://x.ro"]
+    assert put[0]["scraperFile"] == "https://github.com/peviitor-scrapers/Konig/actions/workflows/konig-run.yml"
+    put.clear()
+    r = publish.repair_companies(led, fetch=lambda c: live[c], preview=True, put_company=put.append, sleep=lambda s: None)
+    assert put == [] and r["mine"] == 1 and r["repaired"] == 0

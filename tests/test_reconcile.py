@@ -7,7 +7,7 @@ import pytest
 
 from scraper import batch, konig, reconcile as rc
 from scraper import sources as src
-from scraper.company_doc import build_company_doc
+from scraper.company_doc import LEGACY_SCRAPER_FILE, SCRAPER_FILE, build_company_doc
 
 TODAY = date(2026, 11, 13)
 
@@ -60,12 +60,12 @@ def test_document_owned_by_a_fleet_scraper_is_never_overwritten():
 
 
 def test_own_unchanged_document_is_skipped_even_if_lastscraped_and_jobs_differ():
-    existing = stored(scraperFile="konig-python-scraper", lastScraped="2020-01-01", existingJobsCount=[99])
+    existing = stored(scraperFile=SCRAPER_FILE, lastScraped="2020-01-01", existingJobsCount=[99])
     assert rc.decide(ours(), [existing]).action == rc.SKIP_UNCHANGED
 
 
 def test_own_document_that_differs_is_updated_and_lists_the_fields():
-    existing = stored(scraperFile="konig-python-scraper", location=["Altundeva"], brand="OLD BRAND")
+    existing = stored(scraperFile=SCRAPER_FILE, location=["Altundeva"], brand="OLD BRAND")
     d = rc.decide(ours(), [existing])
     assert d.action == rc.UPDATE and d.changed == ["brand", "location"]
 
@@ -73,19 +73,29 @@ def test_own_document_that_differs_is_updated_and_lists_the_fields():
 def test_inviitor_documents_are_updatable_by_default_but_configurable():
     existing = stored(scraperFile="inviitor-ro-nodejs-scraper", brand="OLD")
     assert rc.decide(ours(), [existing]).action == rc.UPDATE
-    assert rc.decide(ours(), [existing], updatable={"konig-python-scraper"}).action == rc.SKIP_FOREIGN
+    assert rc.decide(ours(), [existing], updatable={SCRAPER_FILE}).action == rc.SKIP_FOREIGN
 
 
 def test_solr_style_single_element_lists_do_not_cause_false_differences():
-    existing = stored(scraperFile=["konig-python-scraper"], company=[ours()["company"]], status=["activ"])
+    existing = stored(scraperFile=[SCRAPER_FILE], company=[ours()["company"]], status=["activ"])
     assert rc.decide(ours(), [existing]).action == rc.SKIP_UNCHANGED
 
 
 def test_exact_document_next_to_a_legacy_one_is_noted():
-    exact = stored(scraperFile="konig-python-scraper")
+    exact = stored(scraperFile=SCRAPER_FILE)
     legacy = stored(id="1559737", scraperFile="inviitor-ro-nodejs-scraper")
     d = rc.decide(ours(), [exact, legacy])
     assert d.action == rc.SKIP_UNCHANGED and "also unpadded: 1559737" in d.reason
+
+
+def test_document_with_the_old_konig_name_is_migrated_to_the_workflow_link():
+    existing = stored(scraperFile=LEGACY_SCRAPER_FILE)
+    d = rc.decide(ours(), [existing])
+    assert d.action == rc.UPDATE and d.changed == ["scraperFile"]
+
+
+def test_scraperfile_is_the_workflow_link_of_the_konig_repo():
+    assert ours()["scraperFile"] == "https://github.com/peviitor-scrapers/Konig/actions/workflows/konig-run.yml"
 
 
 # --- load_existing_index ----------------------------------------------------

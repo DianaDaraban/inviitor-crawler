@@ -37,8 +37,8 @@ from urllib.parse import urlparse
 
 import requests
 
-from . import anaf_batch, api, model
-from .company_doc import build_company_doc, meets_conditions
+from . import anaf_batch, api, cleaning, model
+from .company_doc import LEGACY_SCRAPER_FILE, build_company_doc, meets_conditions
 from .validate import validate_job
 
 log = logging.getLogger("scraper.go_live")
@@ -46,7 +46,8 @@ log = logging.getLogger("scraper.go_live")
 COMPANY_URL = "https://api.peviitor.ro/v1/company/"
 _HEADERS = {"origin": "https://peviitor.ro", "referer": "https://peviitor.ro/",
             "User-Agent": "Konig-peViitor/0.2 (volunteer project; github.com/peviitor-scrapers/Konig)"}
-EVIDENCE_CSV = "https://raw.githubusercontent.com/peviitor-scrapers/peviitor-evidenta/main/data/evidenta_firme_peviitor.csv"
+# the evidence repo moved out of the organisation (Sebi: the org keeps only scraper repos): it lives on Mihai's account now
+EVIDENCE_CSV = "https://raw.githubusercontent.com/TheTatu13/white-gate/main/data/evidenta_firme_peviitor.csv"
 BATCH = 50          # jobs per upload
 PAUSE = 1.0         # seconds between calls (the Solr runs on a small board)
 WORKMODES = {"remote", "on-site", "hybrid"}
@@ -103,24 +104,36 @@ def is_junk(title: str, url: str) -> bool:
 def clean_job(raw: dict) -> dict | None:
     """One raw Konig job -> job in the peViitor standard, or None when it cannot be made valid."""
     try:
+        cleaned = cleaning.clean_title(raw["title"])          # entities, buttons, "Location:", salary and work mode glued to the title
+        raw_locs = [str(x) for x in raw.get("location") or []] + cleaned.locations
+        if cleaning.non_job_url(str(raw["url"])):
+            return None                                       # /products/..., /blog/...: not an ad
+        if cleaning.foreign_url(str(raw["url"])):
+            return None                                       # /locuri_de_munca/olanda/...: abroad
+        if cleaning.decorated_offer(raw["title"]):
+            return None                                       # promo / tour offer dressed up with emoji
+        if cleaning.foreign_reason(cleaning.unescape(raw["title"]), raw_locs) or cleaning.foreign_reason(cleaned.title):
+            return None                                       # a job abroad is not a peViitor (Romania) job
         locs: list[str] = []
-        for loc in raw.get("location") or []:
+        for loc in raw_locs:
             c = canonical_location(str(loc))
             if c and c not in locs:
                 locs.append(c)
         locs = [x for x in locs if x != ROMANIA] or [ROMANIA]
-        title = re.sub(r"\s+", " ", str(raw["title"])).strip()
         wm = str(raw.get("workmode") or "").strip().lower()
+        wm = wm if wm in WORKMODES else cleaned.workmode
+        salary = str(raw.get("salary") or "").strip() or cleaned.salary
         job = model.to_job_model(
-            {"url": str(raw["url"]).strip(), "title": title, "location": locs,
-             "workmode": wm if wm in WORKMODES else None,
+            {"url": str(raw["url"]).strip(), "title": cleaned.title, "location": locs,
+             "workmode": wm, "salary": salary,
              "expirationdate": raw.get("expirationdate")},
             raw["cif"], raw["company"])
     except (KeyError, TypeError, ValueError):
         return None
     job["location"] = locs
     ok, _ = validate_job(job)
-    if not ok or urlparse(job["url"]).scheme not in ("http", "https") or is_junk(job["title"], job["url"]):
+    if (not ok or urlparse(job["url"]).scheme not in ("http", "https") or is_junk(job["title"], job["url"])
+            or cleaning.non_job_title(job["title"])):
         return None
     if not (job["cif"].isdigit() and len(job["cif"]) == 8) or not job["company"]:
         return None
@@ -152,8 +165,8 @@ def _owners(by_cif: dict[str, dict[str, dict]]) -> dict[str, str]:
     return owners
 
 
-def load_jobs(path: Path) -> dict[str, list[dict]]:
-    """Cleaned jobs grouped by CIF, one per URL."""
+def load_jobs(path: Path, rejected: set[tuple[str, str]] | None = None) -> dict[str, list[dict]]:
+    """Cleaned jobs grouped by CIF, one per URL. ``rejected`` (optional) collects the (cif, url) of every job the cleaning refused."""
     by_cif: dict[str, dict[str, dict]] = {}
     dropped = 0
     for line in path.read_text(encoding="utf-8").splitlines():
@@ -164,6 +177,8 @@ def load_jobs(path: Path) -> dict[str, list[dict]]:
         job = clean_job(raw)
         if job is None:
             dropped += 1
+            if rejected is not None and isinstance(raw, dict):
+                rejected.add((str(raw.get("cif", "")).strip().zfill(8), str(raw.get("url", "")).strip()))
             continue
         by_cif.setdefault(job["cif"], {}).setdefault(job["url"], job)
     owners = _owners(by_cif)
@@ -258,11 +273,71 @@ def make_company_doc(cif: str, rec: dict, website: str, jobs_count: int) -> dict
     return build_company_doc(anaf, website=website, jobs_count=jobs_count)
 
 
+def fetch_company(cif: str) -> dict | None:
+    """The company document peViitor holds for the CIF, or None."""
+    r = requests.get(COMPANY_URL, params={"cif": cif}, headers=_HEADERS, timeout=30)
+    if r.status_code == 404:
+        return None
+    if not r.ok:
+        raise RuntimeError(f"company lookup {r.status_code}")
+    return (r.json() or {}).get("company") or None
+
+
+def repair_companies(ledger: str | Path, *, fetch=fetch_company, anaf=None, put_company=api.upsert_company,
+                     preview: bool = False, sleep=time.sleep) -> dict:
+    """Company documents Konig created with the old ``scraperFile`` name get the workflow link (QA issue #7).
+    Only documents that still carry Konig's own legacy name are touched; anybody else's document is never rewritten."""
+    led = Path(ledger)
+    done: list[str] = sorted(_load(led / "companies_state.json", []))
+    published: dict[str, list[str]] = _load(led / "publish_state.json", {})
+    stats = {"checked": 0, "mine": 0, "repaired": 0, "failed": 0, "preview": preview}
+    mine: list[tuple[str, dict]] = []
+    for cif in done:
+        stats["checked"] += 1
+        try:
+            live = fetch(cif)
+        except Exception as exc:  # noqa: BLE001 - one lookup failing must not stop the rest
+            log.warning("company %s lookup failed: %s", cif, exc)
+            stats["failed"] += 1
+            continue
+        owner = live.get("scraperFile") if live else None
+        owner = owner[0] if isinstance(owner, list) and owner else owner
+        if str(owner or "").strip() == LEGACY_SCRAPER_FILE:
+            mine.append((cif, live))
+        sleep(PAUSE / 4)
+    stats["mine"] = len(mine)
+    if not mine or preview:
+        return stats
+    recs = (anaf or anaf_records)([c for c, _ in mine], datetime.now(timezone.utc).date().isoformat())
+    for cif, live in mine:
+        rec = recs.get(cif)
+        if not rec:
+            stats["failed"] += 1
+            continue
+        sites = live.get("website") or []
+        doc = make_company_doc(cif, rec, str(sites[0]) if sites else "", len(published.get(cif, [])))
+        if not meets_conditions(doc)["ok"]:
+            stats["failed"] += 1
+            continue
+        try:
+            put_company(doc)
+            stats["repaired"] += 1
+        except Exception as exc:  # noqa: BLE001
+            log.warning("company %s repair failed: %s", cif, exc)
+            stats["failed"] += 1
+        sleep(PAUSE)
+    return stats
+
+
 def run(state: str | Path, *, max_firms: int | None = None, preview: bool = False, jobs_file: str | None = None,
         blocked: dict[str, str] | None = None, ledger: str | Path | None = None, companies: bool = True, query=existing_jobs, upload=api.upsert_jobs,
-        exists=company_exists, anaf=None, put_company=api.upsert_company, sleep=time.sleep) -> dict:
+        exists=company_exists, anaf=None, put_company=api.upsert_company, sleep=time.sleep,
+        purge: bool = False, refresh: bool = False, delete=api.delete_job_by_url) -> dict:
+    """``purge``: delete from peViitor the jobs Konig published earlier that the cleaning now rejects (not jobs, abroad, ...).
+    ``refresh``: re-send the jobs Konig already published, so a better title / salary / work mode replaces the old record."""
     st = Path(state)
-    jobs_by_cif = load_jobs(Path(jobs_file) if jobs_file else st / "out" / "jobs.jsonl")
+    rejected: set[tuple[str, str]] = set()
+    jobs_by_cif = load_jobs(Path(jobs_file) if jobs_file else st / "out" / "jobs.jsonl", rejected)
     blocked = blocked_cifs() if blocked is None else blocked
     led = Path(ledger) if ledger else st
     led.mkdir(parents=True, exist_ok=True)
@@ -271,7 +346,7 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
     comp_path = led / "companies_state.json"
     comp_done: set[str] = set(_load(comp_path, []))
     stats = {"firms_seen": len(jobs_by_cif), "firms_published": 0, "firms_skipped": 0, "jobs_sent": 0,
-             "companies_created": 0, "companies_existing": 0, "preview": preview}
+             "companies_created": 0, "companies_existing": 0, "jobs_purged": 0, "preview": preview}
     websites = load_websites(st) if companies else {}
     recs: dict[str, dict] | None = None
 
@@ -279,6 +354,19 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
         kw["at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
         with log_path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(kw, ensure_ascii=False) + "\n")
+
+    if purge:  # only URLs Konig itself published, and only those the cleaning rejects today
+        for cif, urls in sorted(published.items()):
+            bad = [u for u in urls if (cif, u) in rejected and cif not in blocked]
+            for u in bad:
+                if not preview:
+                    delete(u)
+                    sleep(PAUSE / 4)
+                note(cif=cif, action="preview-purge" if preview else "purge", url=u)
+            if bad and not preview:
+                published[cif] = [u for u in urls if u not in bad]
+                pub_path.write_text(json.dumps(published), encoding="utf-8")
+            stats["jobs_purged"] += len(bad)
 
     for cif, jobs in sorted(jobs_by_cif.items()):
         if max_firms is not None and stats["firms_published"] >= max_firms:
@@ -325,7 +413,8 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
                 stats["firms_skipped"] += 1
                 note(cif=cif, action="skip", reason=f"company: {exc}")
                 continue
-        new = [j for j in jobs if j["url"] not in existing]
+        mine_urls = set(published.get(cif, []))
+        new = [j for j in jobs if j["url"] not in existing or (refresh and j["url"] in mine_urls)]
         if not new:
             continue
         if preview:
@@ -334,7 +423,8 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
             for i in range(0, len(new), BATCH):
                 chunk = new[i:i + BATCH]
                 upload(chunk)
-                published.setdefault(cif, []).extend(j["url"] for j in chunk)
+                known = published.setdefault(cif, [])
+                known.extend(j["url"] for j in chunk if j["url"] not in known)
                 note(cif=cif, company=chunk[0]["company"], action="upload", jobs=len(chunk), urls=[j["url"] for j in chunk])
                 pub_path.write_text(json.dumps(published), encoding="utf-8")
                 sleep(PAUSE)
@@ -355,10 +445,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-companies", action="store_true", help="jobs only: do not create company documents")
     ap.add_argument("--jobs", default=None, help="jobs.jsonl (default: <state>/out/jobs.jsonl)")
     ap.add_argument("--ledger", default=None, help="folder for publish_state.json and publish_log.jsonl (default: the state folder)")
+    ap.add_argument("--purge-rejected", action="store_true", help="delete from peViitor the jobs Konig published earlier that the cleaning now rejects")
+    ap.add_argument("--refresh", action="store_true", help="re-send the jobs Konig already published (better title / salary / work mode replace the old record)")
+    ap.add_argument("--repair-companies", action="store_true", help="give the company documents Konig created the workflow link as scraperFile, then stop")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    if args.repair_companies:
+        print(json.dumps(repair_companies(args.ledger or args.state, preview=args.preview)), flush=True)
+        return 0
     stats = run(args.state, max_firms=args.max_firms, preview=args.preview, jobs_file=args.jobs, ledger=args.ledger,
-                 companies=not args.no_companies)
+                 companies=not args.no_companies, purge=args.purge_rejected, refresh=args.refresh)
     print(json.dumps(stats), flush=True)
     return 0
 

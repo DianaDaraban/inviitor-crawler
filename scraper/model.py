@@ -83,6 +83,7 @@ def to_job_model(raw: dict, cif, company: str, now: datetime | None = None) -> d
         "url": raw["url"], "title": raw["title"], "company": (company or "").strip().upper(), "cif": pad_cif(cif),
         "location": validate_ro_locations(raw.get("location")),
         "workmode": normalize_workmode(raw.get("workmode")),
+        "salary": (str(raw["salary"]).strip() or None) if raw.get("salary") else None,
         "expirationdate": raw.get("expirationdate") or None,
         "date": iso_z(now or datetime.now(timezone.utc)), "status": "scraped",
     }
@@ -92,9 +93,12 @@ def to_job_model(raw: dict, cif, company: str, now: datetime | None = None) -> d
 def from_legacy(job: dict) -> dict:
     """Own-site scraper output (jobs.py: job_title/job_link/city/remote) -> raw dict for ``to_job_model``."""
     remote = job.get("remote") or []
-    return {"url": job["job_link"], "title": job["job_title"],
-            "location": [job["city"]] if job.get("city") else None,
-            "workmode": remote[0] if remote else None}
+    raw = {"url": job["job_link"], "title": job["job_title"],
+           "location": [job["city"]] if job.get("city") else None,
+           "workmode": remote[0] if remote else None}
+    if job.get("salary"):
+        raw["salary"] = job["salary"]
+    return raw
 
 
 def anofm_rows(cif, post: Callable[[str, dict], dict]) -> list[dict]:

@@ -90,7 +90,7 @@ def test_build_values():
     assert doc["address"] == ["Municipiul Sibiu, Sibiu"]
     assert doc["website"] == ["https://sobis.ro"]
     assert doc["lastScraped"] == "2026-11-13"
-    assert doc["scraperFile"] == "konig-python-scraper"
+    assert doc["scraperFile"] == "https://github.com/peviitor-scrapers/Konig/actions/workflows/konig-run.yml"
     assert doc["existingJobsCount"] == [3]
 
 

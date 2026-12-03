@@ -26,6 +26,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable
 
+from .company_doc import LEGACY_SCRAPER_FILE, SCRAPER_FILE
+
 CREATE = "create"
 UPDATE = "update"
 SKIP_UNCHANGED = "skip_unchanged"
@@ -35,7 +37,7 @@ REVIEW = "review"
 
 #: scrapers whose documents Konig may update. Inviitor's are included because Konig
 #: takes over its role; that is a pending decision for Sebi, hence configurable.
-DEFAULT_UPDATABLE = frozenset({"konig-python-scraper", "inviitor-ro-nodejs-scraper"})
+DEFAULT_UPDATABLE = frozenset({SCRAPER_FILE, LEGACY_SCRAPER_FILE, "inviitor-ro-nodejs-scraper"})
 
 COMPARED_FIELDS = ("company", "brand", "status", "location", "address", "website", "anafData")
 
@@ -68,7 +70,10 @@ def _owner(doc: dict) -> str:
 
 
 def changed_fields(ours: dict, existing: dict) -> list[str]:
-    return [name for name in COMPARED_FIELDS if _norm(ours.get(name)) != _norm(existing.get(name))]
+    diff = [name for name in COMPARED_FIELDS if _norm(ours.get(name)) != _norm(existing.get(name))]
+    if _owner(existing) == LEGACY_SCRAPER_FILE and _norm(ours.get("scraperFile")) == SCRAPER_FILE:
+        diff.append("scraperFile")  # migrate the old name to the workflow link (QA issue #7)
+    return diff
 
 
 def decide(doc: dict, existing_docs: Iterable[dict], *, updatable: frozenset[str] | set[str] = DEFAULT_UPDATABLE) -> Decision:
