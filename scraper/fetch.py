@@ -48,11 +48,26 @@ def backoff_delay(attempt: int, retry_after: str | None = None) -> float:
     return random.uniform(0, ceiling)
 
 
+class SandboxError(RuntimeError):
+    """A write to peViitor was attempted while CRAWLER_SANDBOX is on."""
+
+
+def sandbox() -> bool:
+    """CRAWLER_SANDBOX=true: this copy may READ peViitor but never write to it."""
+    return (os.environ.get("CRAWLER_SANDBOX") or "").strip().lower() in ("1", "true", "yes")
+
+
+def _guard(method: str, url: str) -> None:
+    if sandbox() and method.upper() not in ("GET", "HEAD", "OPTIONS") and "peviitor.ro" in url.lower():
+        raise SandboxError(f"sandbox: refusing {method.upper()} {url}")
+
+
 def request(method: str, url: str, *, label: str = "request", session: requests.Session | None = None,
             **kwargs) -> requests.Response:
     """``requests.request`` with retry/backoff. Raises the last error if every
     attempt fails; returns the response otherwise (including a final 5xx, so the
     caller's normal error handling still runs)."""
+    _guard(method, url)
     sess = session or requests
     headers = {"User-Agent": USER_AGENT, **kwargs.pop("headers", {})}
     kwargs.setdefault("timeout", TIMEOUT)

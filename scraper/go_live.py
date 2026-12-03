@@ -38,7 +38,7 @@ from urllib.parse import urlparse
 
 import requests
 
-from . import anaf_batch, api, cleaning, exclusions, jobscore, model, safety
+from . import anaf_batch, api, cleaning, exclusions, fetch, jobscore, model, safety
 from .company_doc import LEGACY_SCRAPER_FILES, build_company_doc, meets_conditions
 from .validate import validate_job
 
@@ -282,12 +282,9 @@ def load_jobs(path: Path, rejected: set[tuple[str, str]] | None = None, reasons:
     return out
 
 
-def blocked_cifs() -> dict[str, str]:
-    """CIF (8 digits) -> reason, for firms that have a fleet scraper or an active reservation. Raises when unreadable."""
-    r = requests.get(EVIDENCE_CSV, timeout=30)
-    r.raise_for_status()
+def _blocked_from_csv(text: str) -> dict[str, str]:
     out: dict[str, str] = {}
-    for row in csv.DictReader(io.StringIO(r.content.decode("utf-8-sig"))):
+    for row in csv.DictReader(io.StringIO(text)):
         cif = (row.get("cif") or "").strip().zfill(8)
         if (row.get("scraper_repo") or "").strip():
             out[cif] = "has a scraper in the fleet"
@@ -296,6 +293,17 @@ def blocked_cifs() -> dict[str, str]:
     if not out:
         raise RuntimeError("evidence list is empty: refusing to publish")
     return out
+
+
+def blocked_cifs() -> dict[str, str]:
+    """CIF (8 digits) -> reason, for firms that have a fleet scraper or an active reservation. Raises when unreadable."""
+    # CRAWLER_EVIDENCE_CSV: a local file (a copy of the evidence CSV) or another URL; used by a private copy
+    src = safety.env_var(os.environ, "EVIDENCE_CSV")
+    if src and not src.startswith("http"):
+        return _blocked_from_csv(Path(src).read_text(encoding="utf-8-sig"))
+    r = requests.get(src or EVIDENCE_CSV, timeout=30)
+    r.raise_for_status()
+    return _blocked_from_csv(r.content.decode("utf-8-sig"))
 
 
 def _load(path: Path, default):
@@ -739,6 +747,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--repair-companies", action="store_true", help="give the company documents inviitor-crawler created the workflow link as scraperFile, then stop")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    if fetch.sandbox():
+        args.preview = True  # sandbox: read peViitor, never write to it
+        logging.getLogger("scraper.go_live").warning("CRAWLER_SANDBOX is on: forcing --preview, no writes to peViitor")
     if args.repair_companies:
         print(json.dumps(repair_companies(args.ledger or args.state, preview=args.preview)), flush=True)
         return 0
