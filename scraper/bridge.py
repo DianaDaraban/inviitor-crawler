@@ -129,12 +129,12 @@ def _safe_find(firm, get, resolves=None):
 
 
 def main(argv: list[str] | None = None) -> int:
-    """CLI: firms jsonl -> verified websites -> documents for `konig --jobs` (biggest employers first)."""
+    """CLI: firms jsonl -> verified websites -> documents for `scraper.crawler --jobs` (biggest employers first)."""
     import argparse
 
     from . import net as N
 
-    ap = argparse.ArgumentParser(description="firms (CIF, name, employees) -> verified website -> docs for konig --jobs")
+    ap = argparse.ArgumentParser(description="firms (CIF, name, employees) -> verified website -> docs for scraper.crawler --jobs")
     ap.add_argument("--firms", required=True, help="jsonl with cif/id, company/name, employees (e.g. financials.jsonl)")
     ap.add_argument("--out", required=True)
     ap.add_argument("--min-employees", type=int, default=1)

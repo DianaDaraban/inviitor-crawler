@@ -60,7 +60,7 @@ def main(argv: list[str] | None = None) -> int:
         net = Net(interval=args.interval, cache_dir=args.cache, max_bytes=40_000_000)  # big ATS feeds must not be cut (invalid JSON)
         renderer = None if args.no_render else Renderer(allowed=net.allowed, max_parallel=args.render_parallel)
         if renderer is not None and not renderer.available:
-            print("no Chrome/Edge found: JavaScript rendering is off (set KONIG_BROWSER to a browser .exe)")
+            print("no Chrome/Edge found: JavaScript rendering is off (set CRAWLER_BROWSER to a browser .exe)")
             renderer = None
         rep = publish.run_jobs(args.jobs, args.out, websites=sites, max_firms=args.max, net=net, workers=args.workers,
                                recipes_dir=args.recipes or ("recipes" if args.learn else None), render=renderer, learn=args.learn,

@@ -1,4 +1,4 @@
-"""Long, resumable run for GitHub Actions: firm websites (bridge) + their jobs (konig --jobs) in time-boxed slices.
+"""Long, resumable run for GitHub Actions: firm websites (bridge) + their jobs (scraper.crawler --jobs) in time-boxed slices.
 
     python -m scraper.actions_run --state state --minutes 330
 

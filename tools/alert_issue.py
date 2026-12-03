@@ -19,6 +19,7 @@ HELP = {
     "cap_upserts": "limita de joburi trimise intr-o rulare a fost atinsa; restul se trimit la rularea urmatoare",
     "cap_new_firms": "limita de firme noi intr-o rulare a fost atinsa",
     "suspect_spike": "o firma are de 5x mai multe joburi decat de obicei: nu s-au publicat joburile noi (de verificat reteta)",
+    "purge_aborted": "filtrele resping prea multe dintre joburile publicate (peste plafon): nu s-a sters nimic; verifica daca e o regula gresita sau o curatare reala, apoi ridica plafonul sau corecteaza regula",
     "suspect_zero": "o firma care avea joburi are acum zero: nu s-a sters nimic pentru ea (site schimbat sau reteta stricata)",
 }
 

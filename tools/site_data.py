@@ -1,6 +1,6 @@
 """Data for the inviitor-crawler site (static, GitHub Pages).
 
-    python tools/site_data.py --state state_repo --konig evidenta/data/konig --out site/data
+    python tools/site_data.py --state state_repo --firms-dir evidenta/data/konig --out site/data
 
 Reads the inviitor-crawler run state (``out/jobs.jsonl``, ``docs_site.jsonl``) and the evidence repo's per-county firm lists
 (``data/konig/<category>/<county>.csv.gz``, ANAF-checked), and writes three small files the page loads:
@@ -34,15 +34,15 @@ def read_jsonl(path: Path) -> list[dict]:
     return out
 
 
-def load_firm_info(konig_dir: Path, wanted: set[str]) -> tuple[dict[str, dict], set[str], int]:
+def load_firm_info(firms_dir: Path, wanted: set[str]) -> tuple[dict[str, dict], set[str], int]:
     """CIF -> {judet, angajati, cifra, caen} for the wanted CIFs; CIFs marked invalid; total firms checked."""
     info: dict[str, dict] = {}
     invalid: set[str] = set()
     total = 0
-    summary = konig_dir / "summary.json"
+    summary = firms_dir / "summary.json"
     if summary.exists():
         total = int(json.loads(summary.read_text(encoding="utf-8")).get("total") or 0)
-    for shard in sorted(konig_dir.glob("*/*.csv.gz")):
+    for shard in sorted(firms_dir.glob("*/*.csv.gz")):
         category = shard.parent.name
         with gzip.open(shard, "rt", encoding="utf-8-sig", newline="") as fh:
             for row in csv.DictReader(fh):
@@ -77,7 +77,7 @@ def effective_state(state: Path) -> Path:
     return state
 
 
-def build(state: Path, konig_dir: Path, out: Path) -> dict:
+def build(state: Path, firms_dir: Path, out: Path) -> dict:
     state = effective_state(state)
     jobs_by_cif = go_live.load_jobs(state / "out" / "jobs.jsonl")
     # the day inviitor-crawler found each ad (the cleaned job carries the cleaning day, which would always read "today")
@@ -88,7 +88,7 @@ def build(state: Path, konig_dir: Path, out: Path) -> dict:
             found_on[str(raw["url"]).strip()] = day
     sites = read_jsonl(state / "docs_site.jsonl")
     wanted = {str(d["id"]).zfill(8) for d in sites if d.get("id")} | set(jobs_by_cif)
-    info, invalid, total_checked = load_firm_info(konig_dir, wanted)
+    info, invalid, total_checked = load_firm_info(firms_dir, wanted)
 
     firms = []
     for d in sites:
@@ -124,10 +124,10 @@ def build(state: Path, konig_dir: Path, out: Path) -> dict:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--state", required=True)
-    ap.add_argument("--konig", required=True, help="evidence repo folder data/konig")
+    ap.add_argument("--firms-dir", required=True, help="evidence repo folder data/konig")
     ap.add_argument("--out", required=True)
     args = ap.parse_args(argv)
-    print(json.dumps(build(Path(args.state), Path(args.konig), Path(args.out))), flush=True)
+    print(json.dumps(build(Path(args.state), Path(args.firms_dir), Path(args.out))), flush=True)
     return 0
 
 

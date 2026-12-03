@@ -35,7 +35,7 @@ from typing import Any, Callable, Iterable
 from . import reconcile, sources as src
 from .company_doc import pad_cif
 
-log = logging.getLogger("konig.batch")
+log = logging.getLogger("crawler.batch")
 
 TERMINAL = {src.OK, src.NOT_FOUND, src.IGNORED, src.INVALID}
 

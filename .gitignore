@@ -12,7 +12,7 @@ company_data.json
 .coverage
 htmlcov/
 
-# Konig local run data
+# inviitor-crawler local run data
 run_*/
 run_*.log
 run_*.err
@@ -25,7 +25,7 @@ _chain.ps1
 probe*.py
 recon*.py
 make_docs_all.py
-konig.zip
+crawler.zip
 *.db
 
 !scraper/reconcile.py

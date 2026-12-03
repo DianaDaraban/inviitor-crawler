@@ -1,4 +1,4 @@
-"""peviitor-scraper-py — a self-healing job scraper skeleton for peviitor.ro.
+"""inviitor-crawler: a self-healing job crawler for Romanian firms.
 
 The Python counterpart of the *-nodejs-scraper template. Same output contract
 (jobs upserted to api.peviitor.ro), same self-healing selector cascade, plus an

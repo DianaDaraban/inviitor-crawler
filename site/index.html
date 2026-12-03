@@ -272,8 +272,8 @@ $("j-more").addEventListener("click", function () { S.jobsShown += PAGE_J; rende
 $("f-more").addEventListener("click", function () { S.firmsShown += PAGE_F; renderFirms(false); });
 $("j-reset").addEventListener("click", function () { ["j-q", "j-loc", "j-judet", "j-wm"].forEach(function (i) { $(i).value = ""; }); $("j-sort").value = "new"; $("j-exact").checked = false; cifFilter = ""; renderJobs(true); writeHash("joburi"); });
 $("f-reset").addEventListener("click", function () { ["f-q", "f-judet", "f-ang"].forEach(function (i) { $(i).value = ""; }); $("f-sort").value = "ang"; $("f-jobs").checked = false; renderFirms(true); writeHash("firme"); });
-$("j-csv").addEventListener("click", function () { downloadCsv("konig-joburi.csv", ["titlu", "firma", "cif", "localitati", "link", "mod_de_lucru", "gasit_la", "judet"], S.fJobs); });
-$("f-csv").addEventListener("click", function () { downloadCsv("konig-firme.csv", ["cif", "firma", "judet", "angajati", "cifra_de_afaceri", "site", "joburi_gasite"], S.fFirms); });
+$("j-csv").addEventListener("click", function () { downloadCsv("inviitor-joburi.csv", ["titlu", "firma", "cif", "localitati", "link", "mod_de_lucru", "gasit_la", "judet"], S.fJobs); });
+$("f-csv").addEventListener("click", function () { downloadCsv("inviitor-firme.csv", ["cif", "firma", "judet", "angajati", "cifra_de_afaceri", "site", "joburi_gasite"], S.fFirms); });
 document.addEventListener("click", function (e) {
   var a = e.target.closest && e.target.closest("a[data-cif]");
   if (a) { e.preventDefault(); cifFilter = a.dataset.cif; ["j-q", "j-loc"].forEach(function (i) { $(i).value = ""; }); showTab("joburi"); window.scrollTo(0, 0); }

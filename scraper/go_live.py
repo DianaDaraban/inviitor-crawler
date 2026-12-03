@@ -28,6 +28,7 @@ import csv
 import io
 import json
 import logging
+import os
 import re
 import sys
 import time
@@ -37,7 +38,7 @@ from urllib.parse import urlparse
 
 import requests
 
-from . import anaf_batch, api, cleaning, model, safety
+from . import anaf_batch, api, cleaning, jobscore, model, safety
 from .company_doc import LEGACY_SCRAPER_FILES, build_company_doc, meets_conditions
 from .validate import validate_job
 
@@ -103,10 +104,18 @@ def is_junk(title: str, url: str) -> bool:
     return any(host == a or host.endswith("." + a) for a in _AGGREGATORS)
 
 
+MOSTLY_NONJOB_CODES = {"NONJOB_TITLE", "NONJOB_URL", "DECORATED_OFFER"}   # hard "this page is not a vacancy" verdicts
+MOSTLY_NONJOB_MIN_ROWS = 8      # judge a site only with enough pages ...
+MOSTLY_NONJOB_SHARE = 0.65      # ... and when at least this share of them was refused as not-a-job (measured: only SFATUL PARINTILOR on 558 firms)
+
+
 def clean_job_why(raw: dict) -> tuple[dict | None, str]:
     """One raw crawler job -> (job in the peViitor standard, "") or (None, REASON_CODE) when it cannot be made valid.
     The codes are stable: reports and the quality gold set count rejections by them."""
     try:
+        fixed = jobscore.repair_title(str(raw["title"]), str(raw["url"]))
+        if fixed:                                             # a cookie banner took the heading's place: the URL slug names the vacancy
+            raw = {**raw, "title": fixed}
         cleaned = cleaning.clean_title(raw["title"])          # entities, buttons, "Location:", salary and work mode glued to the title
         raw_locs = [str(x) for x in raw.get("location") or []] + cleaned.locations
         if cleaning.non_job_url(str(raw["url"])):
@@ -145,6 +154,8 @@ def clean_job_why(raw: dict) -> tuple[dict | None, str]:
         return None, "NONJOB_TITLE"
     if not (job["cif"].isdigit() and len(job["cif"]) == 8) or not job["company"]:
         return None, "BAD_FIRM"
+    if jobscore.score(job)[0] < jobscore.REJECT_BELOW:
+        return None, "LOW_CONFIDENCE"                         # form / hub page / generic heading: see jobscore.score for the reasons
     return job, ""
 
 
@@ -178,16 +189,26 @@ def _owners(by_cif: dict[str, dict[str, dict]]) -> dict[str, str]:
     return owners
 
 
-def load_jobs(path: Path, rejected: set[tuple[str, str]] | None = None, reasons: dict | None = None, raws: dict | None = None) -> dict[str, list[dict]]:
-    """Cleaned jobs grouped by CIF, one per URL. ``rejected`` (optional) collects the (cif, url) of every job the cleaning refused."""
+def load_jobs(path: Path, rejected: set[tuple[str, str]] | None = None, reasons: dict | None = None, raws: dict | None = None,
+              dups: dict | None = None, quarantined: dict | None = None, gate: str = "reject") -> dict[str, list[dict]]:
+    """Cleaned jobs grouped by CIF, one per URL. ``rejected`` (optional) collects the (cif, url) of every job the cleaning refused.
+    ``dups`` collects {(cif, url): preferred url} for the same vacancy listed under several URLs (only the preferred one is kept).
+    ``quarantined`` collects {(cif, url): (score, reasons)} for the borderline jobs; with ``gate="strict"`` they are also held back
+    from the upload (never deleted because of it)."""
     by_cif: dict[str, dict[str, dict]] = {}
     dropped = 0
+    seen_rows: dict[str, int] = {}      # per firm: rows read / rows the hard filters call "not a job" (see MOSTLY_NONJOB)
+    hard_nonjob: dict[str, int] = {}
     for line in path.read_text(encoding="utf-8").splitlines():
         try:
             raw = json.loads(line)
         except ValueError:
             continue
         job, why = clean_job_why(raw) if isinstance(raw, dict) else (None, "MALFORMED")
+        if isinstance(raw, dict):
+            fc = str(raw.get("cif", "")).strip().zfill(8)
+            seen_rows[fc] = seen_rows.get(fc, 0) + 1
+            hard_nonjob[fc] = hard_nonjob.get(fc, 0) + (1 if why in MOSTLY_NONJOB_CODES else 0)
         if job is None:
             dropped += 1
             if isinstance(raw, dict):
@@ -200,15 +221,53 @@ def load_jobs(path: Path, rejected: set[tuple[str, str]] | None = None, reasons:
                     raws[key] = raw
             continue
         by_cif.setdefault(job["cif"], {}).setdefault(job["url"], job)
+    for fc, d in by_cif.items():
+        # a site where most pages were already refused as "not a job" (articles, products, offers) is not a vacancy list:
+        # what is left of it is almost surely more of the same
+        if seen_rows.get(fc, 0) >= MOSTLY_NONJOB_MIN_ROWS and hard_nonjob.get(fc, 0) / seen_rows[fc] >= MOSTLY_NONJOB_SHARE:
+            for u, j in list(d.items()):
+                dropped += 1
+                if rejected is not None:
+                    rejected.add((fc, u))
+                if reasons is not None:
+                    reasons[(fc, u)] = "MOSTLY_NONJOB_FIRM"
+                del d[u]
+    by_cif = {c: d for c, d in by_cif.items() if d}
     owners = _owners(by_cif)
     moved = 0
+    held = 0
     out: dict[str, list[dict]] = {}
     for cif, d in by_cif.items():
         mine = [j for u, j in d.items() if owners[u] == cif]
         moved += len(d) - len(mine)
+        if jobscore.firm_incoherent(mine):
+            dropped += len(mine)
+            for j in mine:
+                key = (cif, j["url"])
+                if rejected is not None:
+                    rejected.add(key)
+                if reasons is not None:
+                    reasons[key] = "INCOHERENT_FIRM"
+            continue
+        mine, dropped_urls = jobscore.dedupe(mine)
+        if dups is not None:
+            dups.update({(cif, u): k for u, k in dropped_urls.items()})
+        if quarantined is not None or gate == "strict":
+            keep = []
+            for j in mine:
+                sc, why = jobscore.score(j)
+                if sc < jobscore.PUBLISH_AT:
+                    if quarantined is not None:
+                        quarantined[(cif, j["url"])] = (sc, why)
+                    if gate == "strict":
+                        held += 1
+                        continue
+                keep.append(j)
+            mine = keep
         if mine:
             out[cif] = mine
-    log.info("jobs cleaned: %d firms, %d dropped as invalid, %d duplicate URLs left with one firm", len(out), dropped, moved)
+    log.info("jobs cleaned: %d firms, %d dropped as invalid, %d duplicate URLs left with one firm, %d same-vacancy duplicates, %d held for review",
+             len(out), dropped, moved, len(dups or {}), held)
     return out
 
 
@@ -353,14 +412,16 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
         exists=company_exists, anaf=None, put_company=api.upsert_company, sleep=time.sleep,
         purge: bool = False, refresh: bool = False, delete=api.delete_job_by_url,
         firm_rows: dict | None = None, check_live=None, env=None, run_id: str | None = None, caps: dict | None = None,
-        canary: int | None = None) -> dict:
+        canary: int | None = None, gate: str = "reject") -> dict:
     """``purge``: delete from peViitor the jobs inviitor-crawler published earlier that the cleaning now rejects (not jobs, abroad, ...).
     ``refresh``: re-send the jobs inviitor-crawler already published, so a better title / salary / work mode replaces the old record."""
     st = Path(state)
     rejected: set[tuple[str, str]] = set()
     reasons: dict = {}
     raws: dict = {}
-    jobs_by_cif = load_jobs(Path(jobs_file) if jobs_file else st / "out" / "jobs.jsonl", rejected, reasons, raws)
+    dups: dict = {}
+    quarantined: dict = {}
+    jobs_by_cif = load_jobs(Path(jobs_file) if jobs_file else st / "out" / "jobs.jsonl", rejected, reasons, raws, dups, quarantined, gate)
     blocked = blocked_cifs() if blocked is None else blocked
     in_canary = (lambda c: not canary or int(c) % canary == 0)  # canary=20: only the firms whose CIF is a multiple of 20 (~5%)
     jobs_by_cif = {c: j for c, j in jobs_by_cif.items() if in_canary(c)}
@@ -378,7 +439,7 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
     liveness = safety.load_json(led / "liveness.json", {})
     archive_path = led / "deleted_jobs.jsonl"
     alerts: list[dict] = []
-    stats = {"firms_seen": len(jobs_by_cif), "firms_published": 0, "firms_skipped": 0, "jobs_sent": 0,
+    stats = {"quarantined": len(quarantined), "firms_seen": len(jobs_by_cif), "firms_published": 0, "firms_skipped": 0, "jobs_sent": 0,
              "companies_created": 0, "companies_existing": 0, "jobs_purged": 0, "firms_new": 0, "jobs_closed": 0, "preview": preview,
              "run_id": run_id}
     websites = load_websites(st) if companies else {}
@@ -405,6 +466,10 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
         safety.save_json(led / "payloads.json", payloads)
         safety.save_json(led / "liveness.json", liveness)
         safety.save_json(led / "alerts.json", alerts)
+        safety.save_json(led / "quarantine.json", {"run_id": run_id, "gate": gate, "threshold": [jobscore.REJECT_BELOW, jobscore.PUBLISH_AT],
+                                                   "count": len(quarantined), "sample": [
+                                                       {"cif": c, "url": u, "score": sc, "why": why}
+                                                       for (c, u), (sc, why) in sorted(quarantined.items(), key=lambda kv: kv[1][0])[:300]]})
 
     def remove_job(cif: str, url: str, reason: str) -> None:
         """Delete one job from peViitor after keeping its payload (restore.py can put it back)."""
@@ -413,12 +478,12 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
         payloads.pop(url, None)
 
     if sw["publish"]:
-        note(action="paused", reason="KONIG_PAUSE_PUBLISH or KONIG_PUBLISH=false: nothing is written")
+        note(action="paused", reason="CRAWLER_PAUSE_PUBLISH or CRAWLER_PUBLISH=false: nothing is written")
         stats["paused"] = True
         note(action="summary", **stats)
         return stats
     if sw["delete"] and purge:
-        note(action="delete-paused", reason="KONIG_PAUSE_DELETE: nothing is deleted")
+        note(action="delete-paused", reason="CRAWLER_PAUSE_DELETE: nothing is deleted")
         purge = False
     pub_set = {u for v in published.values() for u in v}
     for jobs_of_firm in jobs_by_cif.values():  # the payload of what is live, kept for a rollback
@@ -431,6 +496,7 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
         if total_bad > PURGE_MAX_SHARE * total_pub and total_bad > PURGE_MIN_GUARD:
             # a rule that suddenly rejects this much is more likely a bug than a clean-up: delete nothing, say so
             note(action="purge-aborted", would_delete=total_bad, published=total_pub)
+            alert("purge_aborted", would_delete=total_bad, published=total_pub, cif="*")
             purge = False
     if purge:
         for cif, urls in sorted(published.items()):
@@ -450,6 +516,23 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
                 published[cif] = [u for u in urls if u not in bad]
                 pub_path.write_text(json.dumps(published), encoding="utf-8")
             stats["jobs_purged"] += len(bad)
+
+    if not sw["delete"] and dups:
+        # the same vacancy published under two URLs: retire the non-preferred one, but only when the preferred one is live already,
+        # and at most 10% of what is published per run (a gradual clean-up, never a mass deletion)
+        pub_now = {u for v in published.values() for u in v}
+        total_pub = max(sum(len(v) for v in published.values()), 1)
+        todo = [(c, u) for c, urls in sorted(published.items()) for u in urls
+                if (c, u) in dups and c not in blocked and in_canary(c) and dups[(c, u)] in pub_now]
+        for c, u in todo[:max(PURGE_MIN_GUARD, int(PURGE_MAX_SHARE * total_pub))]:
+            if not preview:
+                remove_job(c, u, "DUPLICATE_OF:" + dups[(c, u)])
+                published[c] = [x for x in published[c] if x != u]
+                sleep(PAUSE / 4)
+            note(cif=c, action="preview-dedupe" if preview else "dedupe", url=u, kept=dups[(c, u)])
+            stats["jobs_deduped"] = stats.get("jobs_deduped", 0) + 1
+        if todo and not preview:
+            pub_path.write_text(json.dumps(published), encoding="utf-8")
 
     for cif, jobs in sorted(jobs_by_cif.items()):
         if max_firms is not None and stats["firms_published"] >= max_firms:
@@ -601,6 +684,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--purge-rejected", action="store_true", help="(kept for compatibility: purging is now the default)")
     ap.add_argument("--max-upserts", type=int, default=None, help="cap on jobs sent in one run (default %d; raise it for a one-off --refresh)" % safety.MAX_UPSERTS_PER_RUN)
     ap.add_argument("--max-new-firms", type=int, default=None, help="cap on firms published for the first time in one run (default %d)" % safety.MAX_NEW_FIRMS_PER_RUN)
+    ap.add_argument("--quality-gate", choices=("reject", "strict"), default=safety.env_var(os.environ, "QUALITY_GATE") or "reject",
+                    help="reject (default): only jobs with a very low confidence score are refused; strict: the borderline ones are also held "
+                         "back from the upload (never deleted for it). Calibrate with tools/eval_gold.py first")
     ap.add_argument("--canary", type=int, default=None, metavar="N", help="work only on the firms whose CIF is a multiple of N (20 = about 5%%): try a filter change on a sample first")
     ap.add_argument("--no-liveness", action="store_true", help="do not check the links of published jobs that vanished from the site")
     ap.add_argument("--refresh", action="store_true", help="re-send the jobs inviitor-crawler already published (better title / salary / work mode replace the old record)")
@@ -621,7 +707,7 @@ def main(argv: list[str] | None = None) -> int:
     caps = {k: v for k, v in (("upserts", args.max_upserts), ("new_firms", args.max_new_firms)) if v is not None}
     stats = run(args.state, max_firms=args.max_firms, preview=args.preview, jobs_file=args.jobs, ledger=args.ledger,
                  companies=not args.no_companies, purge=not args.no_purge, refresh=args.refresh,
-                 firm_rows=firm_rows, check_live=check_live, caps=caps, canary=args.canary)
+                 firm_rows=firm_rows, check_live=check_live, caps=caps, canary=args.canary, gate=args.quality_gate)
     print(json.dumps(stats), flush=True)
     return 0
 

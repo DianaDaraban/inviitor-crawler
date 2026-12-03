@@ -2,10 +2,10 @@
 
 Zero install (Python standard library only). Typical use::
 
-    py -m scraper.jobdb build konig.db run_all/final_distinct.jsonl [more.jsonl ...] [--companies docs.jsonl] [--deactivate-missing]
-    py -m scraper.jobdb search konig.db "asistent medical pitesti" [--source anofm] [--limit 20]
-    py -m scraper.jobdb stats konig.db
-    py -m scraper.jobdb serve konig.db --open        # search page on http://127.0.0.1:8765 (this computer only)
+    py -m scraper.jobdb build crawler.db run_all/final_distinct.jsonl [more.jsonl ...] [--companies docs.jsonl] [--deactivate-missing]
+    py -m scraper.jobdb search crawler.db "asistent medical pitesti" [--source anofm] [--limit 20]
+    py -m scraper.jobdb stats crawler.db
+    py -m scraper.jobdb serve crawler.db --open        # search page on http://127.0.0.1:8765 (this computer only)
 
 ``build`` can be repeated on the same file: jobs are upserted by URL (no duplicates), first_seen is kept and
 ``--deactivate-missing`` marks the jobs of the sources present in the import that are no longer listed as inactive.

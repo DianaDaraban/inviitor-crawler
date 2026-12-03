@@ -11,7 +11,7 @@ EMPTY = lambda c: {"numFound": 0, "docs": []}  # noqa: E731
 
 
 def raw(i, **kw):
-    base = {"url": f"https://x.ro/j/{i}", "title": "Contabil", "company": "acme srl", "cif": "1234567", "location": ["Bucuresti"],
+    base = {"url": f"https://x.ro/j/{i}", "title": f"Contabil nivel {i}", "company": "acme srl", "cif": "1234567", "location": ["Bucuresti"],
             "date": "2026-11-19T00:00:00Z", "status": "scraped"}
     base.update(kw)
     return base
@@ -44,9 +44,9 @@ def go(st, **kw):
 
 def test_pause_publish_writes_nothing(tmp_path):
     st = write(tmp_path, [raw(1)])
-    r, sent = go(st, env={"KONIG_PAUSE_PUBLISH": "1"})
+    r, sent = go(st, env={"CRAWLER_PAUSE_PUBLISH": "1"})
     assert r["paused"] is True and sent == [] and not (st / "publish_state.json").exists()
-    r, sent = go(st, env={"KONIG_PUBLISH": "false"})
+    r, sent = go(st, env={"CRAWLER_PUBLISH": "false"})
     assert r["paused"] is True and sent == []
 
 
@@ -54,7 +54,7 @@ def test_pause_delete_keeps_the_junk_but_still_publishes(tmp_path):
     st = write(tmp_path, [raw(1), raw(2, title="Apartament 2 Camere")])
     ledger(st, {CIF: ["https://x.ro/j/2"]})
     deleted = []
-    r, sent = go(st, env={"KONIG_PAUSE_DELETE": "1"}, purge=True, delete=deleted.append)
+    r, sent = go(st, env={"CRAWLER_PAUSE_DELETE": "1"}, purge=True, delete=deleted.append)
     assert deleted == [] and r["jobs_purged"] == 0 and len(sent) == 1
 
 
@@ -154,3 +154,14 @@ def test_restore_puts_back_what_a_run_deleted(tmp_path):
     res = restore.restore(led, "R1", upload=sent.extend)
     assert res["restored"] == 1 and sent == [job]
     assert json.loads((led / "publish_state.json").read_text())[CIF] == ["https://x.ro/j/2"]
+
+
+def test_old_konig_variable_names_still_work_and_the_new_ones_win():
+    assert safety.switches({"KONIG_PAUSE_PUBLISH": "1"})["publish"] is True
+    assert safety.switches({"KONIG_PUBLISH": "false"})["publish"] is True
+    assert safety.switches({"KONIG_PAUSE_DELETE": "true"})["delete"] is True
+    assert safety.switches({"CRAWLER_PAUSE_DELETE": "true"})["delete"] is True
+    assert safety.switches({}) == {"publish": False, "delete": False}
+    assert safety.env_var({"CRAWLER_X": "new", "KONIG_X": "old"}, "X") == "new"
+    assert safety.env_var({"KONIG_X": "old"}, "X") == "old"
+    assert safety.env_var({}, "X") is None

@@ -30,7 +30,7 @@ class RenderError(Exception):
 
 
 def find_browser(env=os.environ, exists=os.path.exists, which=shutil.which) -> str | None:
-    forced = env.get("KONIG_BROWSER")
+    forced = env.get("CRAWLER_BROWSER") or env.get("KONIG_BROWSER")
     if forced and exists(forced):
         return forced
     for p in BROWSER_PATHS:

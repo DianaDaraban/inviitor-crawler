@@ -1,6 +1,6 @@
 ﻿# inviitor-crawler
 
-Scraper Python **multi-companie** pentru peViitor, derivat din Brewtality 3:16 (`scraper-py/`).
+Scraper Python **multi-companie** pentru inviitor, derivat din Brewtality 3:16 (`scraper-py/`).
 Stare: **doar local**, nepublicat. Nu exista repo GitHub, nu s-a facut push.
 
 ## Ce e gata
@@ -30,7 +30,7 @@ Stare: **doar local**, nepublicat. Nu exista repo GitHub, nu s-a facut push.
 4. Codul `inviitor-ro-nodejs-scraper` (de portat).
 5. Mod "multe firme" in `main.py` (template-ul e pe o singura firma, din `config/company.json`).
 6. Limitele de rate si termenii CUIScan/CUIFirma pentru volume mari (de verificat).
-7. Decizie `scraperFile`: acum `konig-python-scraper` (ca Inviitor); flota pune URL-ul workflow-ului.
+7. Decizie `scraperFile`: numele vechi `konig-python-scraper` (ramas doar ca sa migram documentele vechi); flota pune URL-ul workflow-ului.
 
 ## Reguli pana la publicare
 
@@ -154,7 +154,7 @@ Din 2026-11-29 inviitor-crawler scrie joburile in peViitor (nu mai e doar dry-ru
   poate citi, nu se publica nimic); peViitor are deja joburi pentru CIF cu URL-uri care nu sunt ale lui inviitor-crawler; interogarea API pica.
   API-ul raspunde 404 „No jobs for CIF" pentru o firma fara joburi: asta inseamna firma libera.
 - Evidenta: branch-ul `publish-state` (publish_state.json = ce s-a publicat, publish_log.jsonl = fiecare trimitere).
-- Oprire: variabila de repo `KONIG_PUBLISH=false` (opreste doar publicarea) sau `KONIG_PAUSE=true` (opreste tot).
+- Oprire: variabila de repo `CRAWLER_PUBLISH=false` (opreste doar publicarea) sau `CRAWLER_PAUSE=true` (opreste tot); numele vechi `KONIG_*` merg in continuare.
 - Documente de companie (decizia lui Mihai, 2026-11-29): inviitor-crawler creeaza si compania, ca din companie sa se ajunga la joburile ei (legatura = CIF: `company.id` = `job.cif`). Compania se face din cautarea lui inviitor-crawler: ANAF (nume, adresa, status) + site-ul gasit; una care exista deja in peViitor (GET /v1/company/?cif=) nu se suprascrie niciodata; firma inactiva sau cu document invalid nu se scrie (nici joburile ei). Oprire: `--no-companies`.
 Joburile disparute de pe site nu sunt sterse de inviitor-crawler.
 - Neacoperit: titlurile ALL UPPER (49%, decizie pendinte cu Ale) raman cum sunt pe site.

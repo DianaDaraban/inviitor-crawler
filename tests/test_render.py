@@ -67,7 +67,7 @@ def test_render_respects_robots_and_paces_per_host():
 
 
 def test_find_browser_prefers_env_then_known_paths():
-    assert R.find_browser(env={"KONIG_BROWSER": "/x/b"}, exists=lambda p: p == "/x/b", which=lambda n: None) == "/x/b"
+    assert R.find_browser(env={"CRAWLER_BROWSER": "/x/b"}, exists=lambda p: p == "/x/b", which=lambda n: None) == "/x/b"
     assert R.find_browser(env={}, exists=lambda p: p.endswith("msedge.exe"), which=lambda n: None).endswith("msedge.exe")
     assert R.find_browser(env={}, exists=lambda p: False, which=lambda n: "/bin/chromium" if n == "chromium" else None) == "/bin/chromium"
     assert R.find_browser(env={}, exists=lambda p: False, which=lambda n: None) is None

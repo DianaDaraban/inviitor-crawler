@@ -35,7 +35,7 @@ from typing import Any, Callable, Iterable
 
 from .company_doc import build_company_doc, meets_conditions, pad_cif
 
-log = logging.getLogger("konig.sources")
+log = logging.getLogger("crawler.sources")
 
 OK = "ok"
 UNAVAILABLE = "unavailable"

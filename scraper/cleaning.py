@@ -58,7 +58,9 @@ _SEP = r"[\-–—|/,;:]"
 _WM_PAREN = re.compile(rf"\s*[(\[]\s*({_WM_ANY})\s*[)\]]", re.I)
 _WM_TRAIL = re.compile(rf"\s*{_SEP}\s*({_WM_ANY})\s*$", re.I)
 _WM_LEAD = re.compile(rf"^\s*({_WM_ANY})\s*{_SEP}\s*", re.I)
-_WM_BARE_END = re.compile(r"\s+(remote|hybrid|hibrid|on[\s-]?site|onsite)\s*$", re.I)
+# a work-mode phrase at the very end, with or without a separator ("... Sales La sediu", "Dealer Bucuresti \u00b7 La sediu")
+_WM_BARE_END = re.compile(rf"(?:\s+|\s*[\u00b7\u2022]\s*)({_WM_ANY})\s*$", re.I)
+_CONNECTORS = {"de", "la", "din", "pe", "in", "cu", "pentru", "si", "sau", "for", "at", "from", "to", "of", "with", "and", "or"}
 _WM_FIND = re.compile(rf"\b({_WM_ANY})(?![a-z])", re.I)
 
 _LOC_KEY = (r"(?:location|locatie|loca[tț]ie|localitate|loc\s+de\s+munc[aă]|locul\s+de\s+munc[aă]|"
@@ -165,7 +167,7 @@ def clean_title(raw) -> Cleaned:
             out.workmode = out.workmode or _wm(m.group(1))
             s = (s[:m.start()] + " " + s[m.end():]).strip()
     m = _WM_BARE_END.search(s)
-    if m and len(s[:m.start()].split()) >= 2:
+    if m and len(s[:m.start()].split()) >= 2 and fold(s[:m.start()].split()[-1]) not in _CONNECTORS:
         out.workmode = out.workmode or _wm(m.group(1))
         s = s[:m.start()]
     if out.workmode is None:

@@ -155,7 +155,7 @@ def test_company_failure_skips_the_firm_but_not_the_run(tmp_path):
 def test_a_url_shared_by_several_firms_goes_to_one_firm_only(tmp_path):
     rows = [_raw(cif="1", company="ALPHA SRL", url="https://acme.ro/jobs/1"),
             _raw(cif="2", company="ACME SRL", url="https://acme.ro/jobs/1"),
-            _raw(cif="2", company="ACME SRL", url="https://acme.ro/jobs/2"),
+            _raw(cif="2", company="ACME SRL", url="https://acme.ro/jobs/2", title="Contabil sef"),
             _raw(cif="3", company="OTHER SRL", url="https://x.ro/a"), _raw(cif="4", company="OTHER2 SRL", url="https://x.ro/a")]
     st = _write(tmp_path, rows)
     by = publish.load_jobs(st / "out" / "jobs.jsonl")

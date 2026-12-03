@@ -39,11 +39,11 @@ jobs:
       - name: Fetch inviitor-crawler state (run-state branch)
         run: git clone --depth 1 --branch run-state "https://github.com/${{ github.repository }}.git" state_repo
 
-      - name: Fetch peViitor evidence (firms list)
+      - name: Fetch the evidence (firms list)
         run: git clone --depth 1 https://github.com/TheTatu13/white-gate.git evidenta
 
       - name: Build site data
-        run: python tools/site_data.py --state state_repo --konig evidenta/data/konig --out site/data
+        run: python tools/site_data.py --state state_repo --firms-dir evidenta/data/konig --out site/data
 
       - uses: actions/configure-pages@v5
 
