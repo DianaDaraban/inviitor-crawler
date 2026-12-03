@@ -50,6 +50,8 @@ _HEADERS = {"origin": "https://peviitor.ro", "referer": "https://peviitor.ro/",
 EVIDENCE_CSV = "https://raw.githubusercontent.com/TheTatu13/white-gate/main/data/evidenta_firme_peviitor.csv"
 BATCH = 50          # jobs per upload
 PAUSE = 1.0         # seconds between calls (the Solr runs on a small board)
+PURGE_MAX_SHARE = 0.10   # automatic clean-up never deletes more than this share of what Konig published in one run ...
+PURGE_MIN_GUARD = 50     # ... (and only checks the share above this many jobs): a bigger swing is a rule bug, not a clean-up
 WORKMODES = {"remote", "on-site", "hybrid"}
 ROMANIA = "România"
 _CANON: dict[str, str] = {}
@@ -355,9 +357,21 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
         with log_path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(kw, ensure_ascii=False) + "\n")
 
+    stats["firms_excluded"] = 0
     if purge:  # only URLs Konig itself published, and only those the cleaning rejects today
+        total_pub = sum(len(v) for v in published.values())
+        total_bad = sum(1 for c, v in published.items() if c not in blocked for u in v if (c, u) in rejected)
+        if total_bad > PURGE_MAX_SHARE * total_pub and total_bad > PURGE_MIN_GUARD:
+            # a rule that suddenly rejects this much is more likely a bug than a clean-up: delete nothing, say so
+            note(action="purge-aborted", would_delete=total_bad, published=total_pub)
+            purge = False
+    if purge:
         for cif, urls in sorted(published.items()):
             bad = [u for u in urls if (cif, u) in rejected and cif not in blocked]
+            if bad and len(bad) == len(urls) and cif not in jobs_by_cif:
+                # every job the firm has is junk (not jobs / abroad): the firm is excluded, nothing more is sent for it
+                stats["firms_excluded"] += 1
+                note(cif=cif, action="firm-excluded", reason="no valid job left", jobs=len(bad))
             for u in bad:
                 if not preview:
                     delete(u)
@@ -445,7 +459,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-companies", action="store_true", help="jobs only: do not create company documents")
     ap.add_argument("--jobs", default=None, help="jobs.jsonl (default: <state>/out/jobs.jsonl)")
     ap.add_argument("--ledger", default=None, help="folder for publish_state.json and publish_log.jsonl (default: the state folder)")
-    ap.add_argument("--purge-rejected", action="store_true", help="delete from peViitor the jobs Konig published earlier that the cleaning now rejects")
+    ap.add_argument("--no-purge", action="store_true", help="do not delete earlier published jobs that the cleaning now rejects (default: delete them on every run)")
+    ap.add_argument("--purge-rejected", action="store_true", help="(kept for compatibility: purging is now the default)")
     ap.add_argument("--refresh", action="store_true", help="re-send the jobs Konig already published (better title / salary / work mode replace the old record)")
     ap.add_argument("--repair-companies", action="store_true", help="give the company documents Konig created the workflow link as scraperFile, then stop")
     args = ap.parse_args(argv)
@@ -454,7 +469,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(repair_companies(args.ledger or args.state, preview=args.preview)), flush=True)
         return 0
     stats = run(args.state, max_firms=args.max_firms, preview=args.preview, jobs_file=args.jobs, ledger=args.ledger,
-                 companies=not args.no_companies, purge=args.purge_rejected, refresh=args.refresh)
+                 companies=not args.no_companies, purge=not args.no_purge, refresh=args.refresh)
     print(json.dumps(stats), flush=True)
     return 0
 

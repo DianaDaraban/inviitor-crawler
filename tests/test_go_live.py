@@ -207,6 +207,28 @@ def test_purge_preview_deletes_nothing_and_blocked_firms_are_never_purged(tmp_pa
     assert deleted == [] and r["jobs_purged"] == 0
 
 
+def test_firm_with_only_junk_left_is_excluded_and_logged(tmp_path):
+    st = _write(tmp_path, [_raw(title="Apartament 2 Camere"), _raw(url="https://x.ro/j/2", title="Apartament 3 Camere")])
+    _state(st, {"01234567": ["https://x.ro/j/1", "https://x.ro/j/2"]})
+    deleted = []
+    r = publish.run(st, companies=False, blocked={}, purge=True, delete=deleted.append,
+                    query=lambda c: {"numFound": 0, "docs": []}, upload=_noop_upload, sleep=lambda s: None)
+    assert sorted(deleted) == ["https://x.ro/j/1", "https://x.ro/j/2"] and r["firms_excluded"] == 1 and r["jobs_sent"] == 0
+    log = (st / "publish_log.jsonl").read_text(encoding="utf-8")
+    assert '"firm-excluded"' in log
+
+
+def test_purge_aborts_when_a_rule_would_wipe_out_a_big_share(tmp_path):
+    urls = [f"https://x.ro/j/{i}" for i in range(60)]
+    st = _write(tmp_path, [_raw(url=u, title="Apartament 2 Camere") for u in urls])
+    _state(st, {"01234567": urls})
+    deleted = []
+    r = publish.run(st, companies=False, blocked={}, purge=True, delete=deleted.append,
+                    query=lambda c: {"numFound": 0, "docs": []}, upload=_noop_upload, sleep=lambda s: None)
+    assert deleted == [] and r["jobs_purged"] == 0
+    assert '"purge-aborted"' in (st / "publish_log.jsonl").read_text(encoding="utf-8")
+
+
 def test_refresh_resends_published_jobs_with_the_cleaned_fields(tmp_path):
     st = _write(tmp_path, [_raw(title="Operator CNC - Remote 3000 EUR net")])
     _state(st, {"01234567": ["https://x.ro/j/1"]})

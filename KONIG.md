@@ -170,3 +170,6 @@ Un singur modul, `scraper/cleaning.py`, folosit de `go_live.clean_job` (inainte 
 - Verificat pe 4.294 de joburi reale din `run-state`: 314 respinse (tari straine, produse, apartamente, articole, antete, butoane), 78+ titluri curatate, fara pierderi pe firmele cu anunturi reale (ANOFM, Hidroserv „Concurs extern ... 09.12.2026" pastrate).
 - Joburile deja publicate si acum respinse: `python -m scraper.go_live --state ... --ledger ... --purge-rejected [--preview]` (sterge doar URL-uri publicate de Konig). Titluri/salariu/workmode mai bune pe joburi deja publicate: `--refresh`. Ambele sunt optionale, nu ruleaza singure.
 - Lista de firme rezervate/cu scraper se citeste acum din `TheTatu13/white-gate` (repo-ul de evidenta a iesit din organizatie).
+
+### Curatare automata (2026-12-03)
+Go_live sterge singur, la fiecare rulare, joburile publicate de Konig pe care curatarea le respinge acum (fara flag). O firma ramasa fara niciun job valid e logata ca `firm-excluded` si nu mai primeste nimic. Plafon de siguranta: daca o singura rulare ar sterge peste 10% din ce a publicat Konig (si peste 50 de joburi), nu se sterge nimic si se logheaza `purge-aborted` (de obicei e o regula gresita). `--no-purge` opreste stergerea. Documentele de firma deja create nu se sterg automat (API-ul nu are stergere de firma): apar in log ca `firm-excluded`.
