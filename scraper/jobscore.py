@@ -102,6 +102,47 @@ def firm_incoherent(jobs: list[dict], min_jobs: int = 5, share: float = 0.8) -> 
     return bare / len(jobs) >= share
 
 
+# --- a firm whose "jobs" sit on somebody else's ATS tenant ---------------------------------------------------------------
+_GENERIC_HOST = {"www", "jobs", "job", "careers", "career", "cariere", "myworkdayjobs", "workday", "boards", "apply", "external", "api",
+                 "greenhouse", "lever", "workable", "recruitee", "smartrecruiters", "personio", "ashbyhq", "teamtailor", "join", "com", "eu", "ro"}
+_NAME_STOP = {"romania", "group", "international", "services", "solutions", "software", "technologies", "consulting", "holding", "systems"}
+
+
+def _name_tokens(text: str) -> set[str]:
+    return {w for w in re.split(r"[^a-z0-9]+", cleaning.fold(text or "")) if len(w) >= 4 and w not in _NAME_STOP}
+
+
+def ats_tenant(url: str) -> frozenset[str]:
+    """The tokens that name the employer on an ATS URL: ``genpact`` for genpact.wd108.myworkdayjobs.com, ``acme`` for boards.greenhouse.io/acme."""
+    u = urlparse(url)
+    labels = [x for x in (u.netloc or "").lower().split(".") if x]
+    if (u.netloc or "").lower().endswith("myworkdayjobs.com"):
+        return frozenset(labels[:1])
+    toks = {x for x in labels if len(x) >= 3 and x not in _GENERIC_HOST and not re.fullmatch(r"wd\d+", x)}
+    seg = (u.path or "").strip("/").split("/", 1)[0].lower()
+    if seg and seg not in _GENERIC_HOST:
+        toks.add(seg)
+    return frozenset(toks)
+
+
+def foreign_tenant_firm(jobs: list[dict], company: str, website: str | None, employees: int | None, min_jobs: int = 10) -> bool:
+    """True when most of a firm's jobs sit on one ATS tenant that is not named like the firm (nor like its website) and the firm is too
+    small to have that many vacancies (more jobs than employees): the careers link of a site that points at another employer.
+    Needs the head-count; without it nothing is judged."""
+    if employees is None:
+        return False
+    ats = [j for j in jobs if host_is_ats(str(j.get("url") or ""))]
+    if len(ats) < min_jobs or len(ats) <= employees:
+        return False
+    tenants = {ats_tenant(str(j["url"])) for j in ats}
+    if len(tenants) != 1:
+        return False
+    tenant = next(iter(tenants))
+    host = urlparse(website or "").netloc.lower() or (website or "").lower()
+    names = _name_tokens(company) | _name_tokens(host.replace("www.", "").split(".")[0])
+    return not any(a.startswith(b) or b.startswith(a) for a in tenant for b in names)
+
+
 def host_is_official(url: str) -> bool:
     host = urlparse(url).netloc.lower()
     return any(host == h or host.endswith("." + h) for h in OFFICIAL_HOSTS)

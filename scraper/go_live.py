@@ -190,7 +190,8 @@ def _owners(by_cif: dict[str, dict[str, dict]]) -> dict[str, str]:
 
 
 def load_jobs(path: Path, rejected: set[tuple[str, str]] | None = None, reasons: dict | None = None, raws: dict | None = None,
-              dups: dict | None = None, quarantined: dict | None = None, gate: str = "reject") -> dict[str, list[dict]]:
+              dups: dict | None = None, quarantined: dict | None = None, gate: str = "reject",
+              firm_info: dict | None = None) -> dict[str, list[dict]]:
     """Cleaned jobs grouped by CIF, one per URL. ``rejected`` (optional) collects the (cif, url) of every job the cleaning refused.
     ``dups`` collects {(cif, url): preferred url} for the same vacancy listed under several URLs (only the preferred one is kept).
     ``quarantined`` collects {(cif, url): (score, reasons)} for the borderline jobs; with ``gate="strict"`` they are also held back
@@ -248,6 +249,16 @@ def load_jobs(path: Path, rejected: set[tuple[str, str]] | None = None, reasons:
                     rejected.add(key)
                 if reasons is not None:
                     reasons[key] = "INCOHERENT_FIRM"
+            continue
+        info = (firm_info or {}).get(cif) or {}
+        if info and jobscore.foreign_tenant_firm(mine, str(mine[0].get("company") or "") if mine else "", info.get("website"), info.get("employees")):
+            dropped += len(mine)
+            for j in mine:
+                key = (cif, j["url"])
+                if rejected is not None:
+                    rejected.add(key)
+                if reasons is not None:
+                    reasons[key] = "ATS_TENANT_MISMATCH"
             continue
         mine, dropped_urls = jobscore.dedupe(mine)
         if dups is not None:
@@ -326,6 +337,24 @@ def anaf_records(cifs: list[str], today: str, sleep=time.sleep, fetch=anaf_batch
             continue
         out.update(found)
         sleep(2.0)
+    return out
+
+
+def load_firm_info(state: Path) -> dict[str, dict]:
+    """CIF -> {"website": first site, "employees": head-count or None}, from ``docs_site.jsonl``."""
+    out: dict[str, dict] = {}
+    path = state / "docs_site.jsonl"
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            try:
+                d = json.loads(line)
+            except ValueError:
+                continue
+            if not d.get("id"):
+                continue
+            emp = d.get("employees")
+            out[str(d["id"]).zfill(8)] = {"website": str((d.get("website") or [""])[0]),
+                                          "employees": int(emp) if isinstance(emp, (int, float)) or str(emp).isdigit() else None}
     return out
 
 
@@ -421,7 +450,8 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
     raws: dict = {}
     dups: dict = {}
     quarantined: dict = {}
-    jobs_by_cif = load_jobs(Path(jobs_file) if jobs_file else st / "out" / "jobs.jsonl", rejected, reasons, raws, dups, quarantined, gate)
+    jobs_by_cif = load_jobs(Path(jobs_file) if jobs_file else st / "out" / "jobs.jsonl", rejected, reasons, raws, dups, quarantined, gate,
+                            firm_info=load_firm_info(st))
     blocked = blocked_cifs() if blocked is None else blocked
     in_canary = (lambda c: not canary or int(c) % canary == 0)  # canary=20: only the firms whose CIF is a multiple of 20 (~5%)
     jobs_by_cif = {c: j for c, j in jobs_by_cif.items() if in_canary(c)}

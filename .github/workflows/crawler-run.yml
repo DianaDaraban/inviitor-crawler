@@ -26,6 +26,13 @@ on:
       canary:
         description: 'Publish step: work only on firms whose CIF is a multiple of N (20 = about 5%). Empty = all firms'
         default: ''
+      refresh:
+        description: 'Publish step: re-send jobs already published so cleaner titles / salary / work mode replace the old records (one-off; use with canary first)'
+        type: boolean
+        default: false
+      max_upserts:
+        description: 'Publish step: cap on jobs sent in this run (empty = the safety default). Raise it only for a one-off refresh'
+        default: ''
 
 concurrency:
   group: crawler-run
@@ -118,7 +125,9 @@ jobs:
           url="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
           git clone -q --depth 1 --branch publish-state "$url" pub_repo 2>/dev/null || { mkdir pub_repo; git -C pub_repo init -q -b publish-state; git -C pub_repo remote add origin "$url"; }
           canary="${{ inputs.canary }}"
-          python -m scraper.go_live --state state_repo --ledger pub_repo ${canary:+--canary "$canary"}
+          max_upserts="${{ inputs.max_upserts }}"
+          refresh=""; [ "${{ inputs.refresh }}" = "true" ] && refresh="--refresh"
+          python -m scraper.go_live --state state_repo --ledger pub_repo ${canary:+--canary "$canary"} ${max_upserts:+--max-upserts "$max_upserts"} $refresh
           cd pub_repo
           git config user.name "crawler-bot"; git config user.email "crawler-bot@users.noreply.github.com"
           git add -A
