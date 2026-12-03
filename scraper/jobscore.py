@@ -120,7 +120,7 @@ def ats_tenant(url: str) -> frozenset[str]:
         return frozenset(labels[:1])
     toks = {x for x in labels if len(x) >= 3 and x not in _GENERIC_HOST and not re.fullmatch(r"wd\d+", x)}
     seg = (u.path or "").strip("/").split("/", 1)[0].lower()
-    if seg and seg not in _GENERIC_HOST:
+    if len(seg) >= 3 and seg not in _GENERIC_HOST:   # apply.workable.com/j/ABC123 names no employer: "j" is not a tenant
         toks.add(seg)
     return frozenset(toks)
 
@@ -138,6 +138,8 @@ def foreign_tenant_firm(jobs: list[dict], company: str, website: str | None, emp
     if len(tenants) != 1:
         return False
     tenant = next(iter(tenants))
+    if not tenant:                       # the URL does not name the employer (workable /j/<id>): nothing to compare
+        return False
     host = urlparse(website or "").netloc.lower() or (website or "").lower()
     names = _name_tokens(company) | _name_tokens(host.replace("www.", "").split(".")[0])
     return not any(a.startswith(b) or b.startswith(a) for a in tenant for b in names)

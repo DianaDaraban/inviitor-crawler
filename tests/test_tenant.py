@@ -42,3 +42,12 @@ def test_load_jobs_rejects_the_whole_firm(tmp_path):
     # unknown head-count: nothing is judged
     out2 = go_live.load_jobs(p, firm_info={"44631380": {"website": "https://radiohit.ro", "employees": None}})
     assert len(out2["44631380"]) == 12
+
+
+def test_url_that_names_no_employer_is_not_judged():
+    # GARMIN SERV: 77 jobs on apply.workable.com/j/<id> (the tenant is not in the URL) were flagged as a foreign tenant ("j")
+    jobs = _jobs("https://apply.workable.com/j/A20D59{i:04d}", 77, "GARMIN SERV SRL")
+    assert jobscore.ats_tenant(jobs[0]["url"]) == frozenset()
+    assert not jobscore.foreign_tenant_firm(jobs, "GARMIN SERV SRL", "https://garmin.ro", 3)
+    named = _jobs("https://apply.workable.com/otherco/j/A20D59{i:04d}", 77, "GARMIN SERV SRL")
+    assert jobscore.foreign_tenant_firm(named, "GARMIN SERV SRL", "https://garmin.ro", 3)
