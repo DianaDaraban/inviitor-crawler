@@ -57,6 +57,9 @@ class CircuitOpen(NetError):
     """Host skipped: too many consecutive failures this run."""
 
 
+ROBOTS_TTL = 24 * 3600   # RFC 9309: a cached robots.txt is not used for more than 24 hours
+ROBOTS_RETRY = 30 * 60   # a robots.txt that could not be read is asked for again after half an hour
+
 Opener = Callable[[urllib.request.Request, float], "tuple[int, dict, bytes]"]
 
 
@@ -86,6 +89,7 @@ class Net:
         self._last: dict[str, float] = {}
         self._fails: dict[str, int] = {}
         self._robots: dict[str, urllib.robotparser.RobotFileParser | None] = {}
+        self.host_stats: dict[str, dict] = {}
         self.stats = {"requests": 0, "retries": 0, "cache_hits": 0, "blocked": 0, "circuit_open": 0}
         if self.cache_dir:
             self.cache_dir.mkdir(parents=True, exist_ok=True)
@@ -111,6 +115,17 @@ class Net:
                 pass
         return self._rng() * min(self.backoff_max, self.backoff_base * (2 ** attempt))
 
+    def _note_host(self, host: str, seconds: float, status: int | None) -> None:
+        """Per-host totals (requests, errors = network failures and 429/5xx, seconds): the measurement behind the crawl report."""
+        h = self.host_stats.setdefault(host, {"requests": 0, "errors": 0, "seconds": 0.0})
+        h["requests"] += 1
+        h["seconds"] = round(h["seconds"] + seconds, 3)
+        if status is None or status in RETRY_STATUS:
+            h["errors"] += 1
+
+    def dump_host_stats(self, path: str | Path) -> None:
+        Path(path).write_text(json.dumps(self.host_stats, separators=(",", ":")), encoding="utf-8")
+
     def _request(self, method: str, url: str, body: bytes | None = None, headers: dict | None = None) -> tuple[int, bytes]:
         host = urlsplit(url).netloc.lower()
         if self._fails.get(host, 0) >= self.breaker_threshold:
@@ -126,11 +141,14 @@ class Net:
             with self._host_lock(host):
                 self._pace(host)
                 self.stats["requests"] += 1
+                t_start = time.monotonic()
                 try:
                     status, resp_headers, data = self.opener(urllib.request.Request(url, data=body, headers=hdrs, method=method), self.timeout)
                 except Exception as exc:  # noqa: BLE001 - timeout / DNS / reset: transient
+                    self._note_host(host, time.monotonic() - t_start, None)
                     last_err, retry_after = exc, None
                     continue
+                self._note_host(host, time.monotonic() - t_start, status)
             if status in RETRY_STATUS and attempt < self.retries:
                 last_err, retry_after = HTTPFail(status, url), {k.lower(): v for k, v in resp_headers.items()}.get("retry-after")
                 continue
@@ -149,18 +167,21 @@ class Net:
             return True
         parts = urlsplit(url)
         host = parts.netloc.lower()
-        if host not in self._robots:
-            rp = urllib.robotparser.RobotFileParser()
+        entry = self._robots.get(host)
+        if entry is None or self._clock() >= entry[1]:
+            rp, ttl = urllib.robotparser.RobotFileParser(), ROBOTS_TTL
             try:
                 status, data = self._request("GET", f"{parts.scheme}://{host}/robots.txt")
                 if status == 200:
                     rp.parse(data.decode("utf-8", "replace").splitlines())
-                    self._robots[host] = rp
-                else:
-                    self._robots[host] = None
-            except NetError:
-                self._robots[host] = None
-        rp = self._robots[host]
+                elif status >= 500:  # RFC 9309 2.3.1.4: the server is failing -> assume everything is disallowed (for a short while)
+                    rp.disallow_all, ttl = True, ROBOTS_RETRY
+                else:  # 404 and other 4xx: no robots.txt, everything is allowed
+                    rp = None
+            except NetError:  # unreachable (timeout, reset, circuit open): same as a failing server, retried soon
+                rp.disallow_all, ttl = True, ROBOTS_RETRY
+            entry = self._robots[host] = (rp, self._clock() + ttl)
+        rp = entry[0]
         return True if rp is None else rp.can_fetch(self.user_agent, url)
 
     # ---- public API ----

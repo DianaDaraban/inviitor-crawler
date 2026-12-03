@@ -32,6 +32,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-render", action="store_true", help="--jobs: do NOT render JavaScript pages (default: render with the Chrome/Edge already on the PC when static layers find nothing)")
     parser.add_argument("--render-parallel", type=int, default=2, help="--jobs: browsers running at once")
     parser.add_argument("--recipes", default=None, help="--jobs: folder with per-firm recipes <cif>.json (the smallest doll)")
+    parser.add_argument("--schedule", default=None, help="--jobs: schedule.json for adaptive re-crawl (firms that keep coming back empty are visited less and less often)")
     parser.add_argument("--cache", default=None, help="--jobs: folder to cache fetched pages (reruns do not refetch)")
     parser.add_argument("--seeds", default=None, help="file with seed queries for --discover (default: the 42 counties)")
     parser.add_argument("--cifs", required=False, help="file with one CIF per line (# comments allowed)")
@@ -46,6 +47,7 @@ def main(argv: list[str] | None = None) -> int:
         import csv
 
         from . import publish
+        from .schedule import Schedule
 
         sites = {}
         if args.websites:
@@ -61,8 +63,13 @@ def main(argv: list[str] | None = None) -> int:
             print("no Chrome/Edge found: JavaScript rendering is off (set KONIG_BROWSER to a browser .exe)")
             renderer = None
         rep = publish.run_jobs(args.jobs, args.out, websites=sites, max_firms=args.max, net=net, workers=args.workers,
-                               recipes_dir=args.recipes or ("recipes" if args.learn else None), render=renderer, learn=args.learn)
+                               recipes_dir=args.recipes or ("recipes" if args.learn else None), render=renderer, learn=args.learn,
+                               schedule=Schedule(args.schedule) if args.schedule else None)
         rep["net"] = net.stats
+        try:
+            net.dump_host_stats(__import__("pathlib").Path(args.out) / "host_stats.json")
+        except OSError:
+            pass
         if renderer is not None:
             rep["render"] = renderer.stats
         print(json.dumps(rep, indent=2, ensure_ascii=False))

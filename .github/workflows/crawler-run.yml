@@ -79,6 +79,12 @@ jobs:
         if: steps.gate.outputs.go == 'true' && steps.cycle.outputs.skip != 'true'
         run: python -m scraper.actions_run --state state_repo --minutes "${{ inputs.minutes || '330' }}" ${{ steps.cycle.outputs.flag }}
 
+      - name: Measurement report
+        # Where the time goes and why jobs are rejected: Markdown in the run summary, JSON + ATS inventory in run-state/reports.
+        if: always() && steps.gate.outputs.go == 'true' && steps.cycle.outputs.skip != 'true'
+        continue-on-error: true
+        run: python -m scraper.report --state state_repo --summary "$GITHUB_STEP_SUMMARY"
+
       - name: Publish to peViitor (go_live)
         # Sends the jobs found so far to api.peviitor.ro, after cleaning them to the standard and skipping firms that
         # have a scraper, a reservation or jobs of another scraper. Switch off: repo variable KONIG_PUBLISH=false.

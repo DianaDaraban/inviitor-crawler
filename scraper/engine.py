@@ -440,6 +440,30 @@ def run_firm(cif: str, company: str, site: str | None, rows: list[dict], *, fetc
 
 # ---------- many firms ----------
 
+class HardTimeout(Exception):
+    """A firm took longer than its hard wall-clock limit (a hung socket / DNS the request timeouts did not catch)."""
+
+
+def _call_with_deadline(fn: Callable[[], dict], seconds: float) -> dict:
+    """Run ``fn`` in a daemon thread and give up after ``seconds``: the thread may stay stuck, the run moves on."""
+    box: dict = {}
+
+    def target():
+        try:
+            box["res"] = fn()
+        except BaseException as exc:  # noqa: BLE001 - handed to the caller
+            box["err"] = exc
+
+    t = threading.Thread(target=target, daemon=True)
+    t.start()
+    t.join(seconds)
+    if t.is_alive():
+        raise HardTimeout(f"no answer after {int(seconds)} s")
+    if "err" in box:
+        raise box["err"]
+    return box["res"]
+
+
 def _read(path: Path) -> list[dict]:
     if not path.exists():
         return []
@@ -477,16 +501,27 @@ def save_recipe(recipes_dir: str | Path, cif: str, recipe: dict) -> None:
 
 def run_all(docs: list[dict], out_dir: str | Path, *, fetch, status, anofm_post, websites: dict | None = None,
             recipes_dir=None, workers: int = 1, max_firms: int | None = None, previous: dict | None = None,
-            first_site: Callable[[dict], str] = lambda d: "", **limits) -> dict:
+            schedule=None, first_site: Callable[[dict], str] = lambda d: "", **limits) -> dict:
     """Run `run_firm` over all documents (optionally in parallel threads), appending results so an interrupted run resumes; returns the report."""
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     firms_path, jobs_path = out / "jobs_by_firm.jsonl", out / "jobs.jsonl"
     done = {r["cif"] for r in _read(firms_path)}
     todo = [d for d in docs if d["id"] not in done]
+    websites, previous = websites or {}, previous or {}
+    if schedule is not None:  # adaptive re-crawl: a firm that keeps coming back empty is not visited every pass
+        due, waiting = [], []
+        for d in todo:
+            (due if schedule.due(d["id"]) else waiting).append(d)
+        todo = due
+        with firms_path.open("a", encoding="utf-8") as ff:
+            for d in waiting:
+                ff.write(json.dumps({"cif": d["id"], "company": d.get("company"), "site": websites.get(d["id"]) or first_site(d) or None,
+                                     "site_source": None, "method": "skipped", "layers": [{"layer": "schedule", "state": "waiting", "n": 0}],
+                                     "anofm": 0, "dead_links": 0, "invalid": 0, "requests": 0, "renders": 0, "seconds": 0,
+                                     "flags": ["cold_skip"], "jobs": 0}, ensure_ascii=False) + "\n")
     if max_firms is not None:
         todo = todo[:max_firms]
-    websites, previous = websites or {}, previous or {}
     lock = threading.Lock()
 
     def work(doc):
@@ -496,15 +531,27 @@ def run_all(docs: list[dict], out_dir: str | Path, *, fetch, status, anofm_post,
         except Exception:  # noqa: BLE001 - supplementary source, never fatal
             rows = []
         site = websites.get(doc["id"]) or first_site(doc) or None
+        recipe = load_recipe(recipes_dir, doc["id"])
+        hard = float(limits.get("max_seconds", 120.0))
+        if recipe and recipe.get("budget"):
+            hard = max(hard, min(1800.0, int(recipe["budget"]) * 4.0))
         try:
-            res = run_firm(doc["id"], doc.get("company") or "", site, rows, fetch=fetch, status=status,
-                           recipe=load_recipe(recipes_dir, doc["id"]), previous=previous.get(doc["id"]), post=anofm_post, **limits)
+            res = _call_with_deadline(
+                lambda: run_firm(doc["id"], doc.get("company") or "", site, rows, fetch=fetch, status=status,
+                                 recipe=recipe, previous=previous.get(doc["id"]), post=anofm_post, **limits), hard * 2 + 60)
+        except HardTimeout as exc:
+            res = {"cif": doc["id"], "company": doc.get("company"), "site": site, "site_source": None, "method": "none",
+                   "layers": [{"layer": "engine", "state": "error", "n": 0, "err": str(exc)[:120]}],
+                   "jobs": [], "anofm": 0, "dead_links": 0, "invalid": 0, "requests": 0, "seconds": round(hard * 2 + 60), "flags": ["hard_timeout"]}
         except Exception as exc:  # noqa: BLE001 - last net: a firm can never kill the run
             res = {"cif": doc["id"], "company": doc.get("company"), "site": site, "site_source": None, "method": "none",
                    "layers": [{"layer": "engine", "state": "error", "n": 0, "err": f"{exc.__class__.__name__}: {exc}"[:120]}],
                    "jobs": [], "anofm": 0, "dead_links": 0, "invalid": 0, "requests": 0, "seconds": 0, "flags": ["engine_error"]}
         if res.get("learned_recipe") and recipes_dir:
             save_recipe(recipes_dir, doc["id"], res["learned_recipe"])
+        if schedule is not None:
+            schedule.record(doc["id"], res)
+            schedule.save(force=False)
         with lock:
             with jobs_path.open("a", encoding="utf-8") as jf:
                 for job in res["jobs"]:
@@ -520,6 +567,8 @@ def run_all(docs: list[dict], out_dir: str | Path, *, fetch, status, anofm_post,
     else:
         with ThreadPoolExecutor(max_workers=workers) as pool:
             list(pool.map(work, todo))
+    if schedule is not None:
+        schedule.save()
     return report(docs, out)
 
 

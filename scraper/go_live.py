@@ -103,19 +103,20 @@ def is_junk(title: str, url: str) -> bool:
     return any(host == a or host.endswith("." + a) for a in _AGGREGATORS)
 
 
-def clean_job(raw: dict) -> dict | None:
-    """One raw inviitor-crawler job -> job in the peViitor standard, or None when it cannot be made valid."""
+def clean_job_why(raw: dict) -> tuple[dict | None, str]:
+    """One raw crawler job -> (job in the peViitor standard, "") or (None, REASON_CODE) when it cannot be made valid.
+    The codes are stable: reports and the quality gold set count rejections by them."""
     try:
         cleaned = cleaning.clean_title(raw["title"])          # entities, buttons, "Location:", salary and work mode glued to the title
         raw_locs = [str(x) for x in raw.get("location") or []] + cleaned.locations
         if cleaning.non_job_url(str(raw["url"])):
-            return None                                       # /products/..., /blog/...: not an ad
+            return None, "NONJOB_URL"                         # /products/..., /blog/...: not an ad
         if cleaning.foreign_url(str(raw["url"])):
-            return None                                       # /locuri_de_munca/olanda/...: abroad
+            return None, "FOREIGN_URL"                        # /locuri_de_munca/olanda/...: abroad
         if cleaning.decorated_offer(raw["title"]):
-            return None                                       # promo / tour offer dressed up with emoji
+            return None, "DECORATED_OFFER"                    # promo / tour offer dressed up with emoji
         if cleaning.foreign_reason(cleaning.unescape(raw["title"]), raw_locs) or cleaning.foreign_reason(cleaned.title):
-            return None                                       # a job abroad is not a peViitor (Romania) job
+            return None, "FOREIGN_TITLE"                      # a job abroad is not a peViitor (Romania) job
         locs: list[str] = []
         for loc in raw_locs:
             c = canonical_location(str(loc))
@@ -131,15 +132,25 @@ def clean_job(raw: dict) -> dict | None:
              "expirationdate": raw.get("expirationdate")},
             raw["cif"], raw["company"])
     except (KeyError, TypeError, ValueError):
-        return None
+        return None, "MALFORMED"
     job["location"] = locs
     ok, _ = validate_job(job)
-    if (not ok or urlparse(job["url"]).scheme not in ("http", "https") or is_junk(job["title"], job["url"])
-            or cleaning.non_job_title(job["title"])):
-        return None
+    if not ok:
+        return None, "INVALID_FIELDS"
+    if urlparse(job["url"]).scheme not in ("http", "https"):
+        return None, "BAD_URL"
+    if is_junk(job["title"], job["url"]):
+        return None, "JUNK_TITLE"
+    if cleaning.non_job_title(job["title"]):
+        return None, "NONJOB_TITLE"
     if not (job["cif"].isdigit() and len(job["cif"]) == 8) or not job["company"]:
-        return None
-    return job
+        return None, "BAD_FIRM"
+    return job, ""
+
+
+def clean_job(raw: dict) -> dict | None:
+    """One raw crawler job -> job in the peViitor standard, or None when it cannot be made valid."""
+    return clean_job_why(raw)[0]
 
 
 _LEGAL = {"srl", "sa", "sc", "s.r.l.", "s.a.", "snc", "scs", "pfa", "ra", "impex", "group", "grup", "romania", "international"}
@@ -167,7 +178,7 @@ def _owners(by_cif: dict[str, dict[str, dict]]) -> dict[str, str]:
     return owners
 
 
-def load_jobs(path: Path, rejected: set[tuple[str, str]] | None = None) -> dict[str, list[dict]]:
+def load_jobs(path: Path, rejected: set[tuple[str, str]] | None = None, reasons: dict | None = None) -> dict[str, list[dict]]:
     """Cleaned jobs grouped by CIF, one per URL. ``rejected`` (optional) collects the (cif, url) of every job the cleaning refused."""
     by_cif: dict[str, dict[str, dict]] = {}
     dropped = 0
@@ -176,11 +187,15 @@ def load_jobs(path: Path, rejected: set[tuple[str, str]] | None = None) -> dict[
             raw = json.loads(line)
         except ValueError:
             continue
-        job = clean_job(raw)
+        job, why = clean_job_why(raw) if isinstance(raw, dict) else (None, "MALFORMED")
         if job is None:
             dropped += 1
-            if rejected is not None and isinstance(raw, dict):
-                rejected.add((str(raw.get("cif", "")).strip().zfill(8), str(raw.get("url", "")).strip()))
+            if isinstance(raw, dict):
+                key = (str(raw.get("cif", "")).strip().zfill(8), str(raw.get("url", "")).strip())
+                if rejected is not None:
+                    rejected.add(key)
+                if reasons is not None:
+                    reasons[key] = why
             continue
         by_cif.setdefault(job["cif"], {}).setdefault(job["url"], job)
     owners = _owners(by_cif)

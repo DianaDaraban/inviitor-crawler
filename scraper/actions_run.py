@@ -124,7 +124,8 @@ def default_commands(state: Path) -> tuple[list[str], list[str]]:
     bridge = [py, "-u", "-m", "scraper.bridge", "--firms", str(state / "firms_active.jsonl"), "--out", str(state / "docs.jsonl"),
               "--min-employees", "1", "--workers", "40", "--interval", "2"]
     jobs = [py, "-u", "-m", "scraper.crawler", "--jobs", str(state / "docs_site.jsonl"), "--out", str(state / "out"),
-            "--workers", "6", "--interval", "3", "--learn", "--no-render", "--recipes", str(state / "recipes")]
+            "--workers", "6", "--interval", "3", "--learn", "--no-render", "--recipes", str(state / "recipes"),
+            "--schedule", str(state / "schedule.json")]
     return bridge, jobs
 
 

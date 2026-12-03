@@ -131,6 +131,7 @@ def run_jobs(
     workers: int = 1,
     max_firms: int | None = None,
     net: "Net | None" = None,
+    schedule=None,
     **limits,
 ) -> dict:
     """Find every firm's jobs via the nested engine and give each document its real ``existingJobsCount``."""
@@ -145,7 +146,7 @@ def run_jobs(
     docs = [d for d in (_doc_of(r) for r in _read(Path(docs_path))) if d]
     previous = {r["cif"]: r["jobs"] for r in _read(out / "previous_by_firm.jsonl")}
     engine.run_all(docs, out, fetch=get, status=status, anofm_post=anofm, websites=websites, recipes_dir=recipes_dir,
-                   workers=workers, max_firms=max_firms, previous=previous, first_site=lambda d: _first(d.get("website")), **limits)
+                   workers=workers, max_firms=max_firms, previous=previous, schedule=schedule, first_site=lambda d: _first(d.get("website")), **limits)
     firms = _read(out / "jobs_by_firm.jsonl")
     counts = {r["cif"]: r["jobs"] for r in firms}
     found_sites = {r["cif"]: r["site"] for r in firms if r.get("site_source") == "anofm_email"}
