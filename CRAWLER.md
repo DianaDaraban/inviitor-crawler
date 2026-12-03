@@ -173,3 +173,19 @@ Un singur modul, `scraper/cleaning.py`, folosit de `go_live.clean_job` (inainte 
 
 ### Curatare automata (2026-12-03)
 Go_live sterge singur, la fiecare rulare, joburile publicate de inviitor-crawler pe care curatarea le respinge acum (fara flag). O firma ramasa fara niciun job valid e logata ca `firm-excluded` si nu mai primeste nimic. Plafon de siguranta: daca o singura rulare ar sterge peste 10% din ce a publicat inviitor-crawler (si peste 50 de joburi), nu se sterge nimic si se logheaza `purge-aborted` (de obicei e o regula gresita). `--no-purge` opreste stergerea. Documentele de firma deja create nu se sterg automat (API-ul nu are stergere de firma): apar in log ca `firm-excluded`.
+
+## Calitate si plase de siguranta (2026-12-03)
+
+**Scor de incredere** (`scraper/jobscore.py`). Fiecare job curatat primeste un scor 0..1 (semnale: gazda ATS, cuvant de job in titlu, URL de anunt, potrivire titlu-URL, sectiune non-job in URL, titlu de formular/banner, limba, agentie). `< 0.45` = respins (`LOW_CONFIDENCE`); `0.45-0.75` = carantina (se numara in `quarantine.json` din ledger, dar se publica); `>= 0.75` = publicat. `CRAWLER_QUALITY_GATE=strict` (variabila de repo) tine in carantina si joburile din banda de mijloc (nu le sterge). Pragurile sunt o prima calibrare; se recalibreaza cu gold set-ul (vezi mai jos).
+
+**Reguli la nivel de firma** (prind ce un filtru pe titlu nu vede): `INCOHERENT_FIRM` (cel putin 5 pagini, 80% fara cuvant de job si nu pe ATS: meniul unui site, un catalog, o lista de locatii), `MOSTLY_NONJOB_FIRM` (cel putin 8 pagini, 65% deja respinse ca non-job). Titlurile-banner ("Reject all", "Descriere completa", "Detalii rol") se repara din slug-ul URL-ului in loc sa se piarda anuntul.
+
+**Duplicate**: acelasi post (firma + titlu normalizat + localitate) sub mai multe URL-uri se publica o singura data, cu URL-ul preferat (ATS, fara query, cel mai scurt). Cele deja publicate se retrag treptat (max 10% din ce e publicat pe rulare, doar daca URL-ul preferat e deja live), motiv `DUPLICATE_OF:<url>`.
+
+**Plase de siguranta** (`scraper/safety.py`): `CRAWLER_PAUSE_PUBLISH=true` (nu scrie nimic), `CRAWLER_PAUSE_DELETE=true` (nu sterge nimic), plafoane pe rulare (joburi trimise, firme noi), carantina la salt de 5x sau cadere la zero a unei firme, joburi inchise doar la raspuns sanatos de la ATS sau link mort vazut de doua ori la 24 h, plafonul de 10% la epurare (alerta `purge_aborted` daca se depaseste). Fiecare stergere se arhiveaza in `deleted_jobs.jsonl` (ledger): `python -m scraper.restore --ledger pub_repo --run-id <id> [--cif ...] [--dry-run]` o anuleaza. Rulare de proba pe ~5% din firme: workflow_dispatch cu `canary=20` sau `--canary 20`. Numele vechi `KONIG_*` ale variabilelor merg in continuare.
+
+**Alerte**: `tools/alert_issue.py` deschide (sau completeaza) UN singur issue cu eticheta `crawler-alert` cand o rulare a oprit ceva din siguranta. **Raport saptamanal**: `quality-weekly.yml` (luni) pune in summary cate joburi s-au trimis / sters / inchis si de ce.
+
+**Gold set**: `python tools/goldset.py --jobs state_repo/out/jobs.jsonl --out gold.csv` scoate un esantion stratificat; completezi coloana `label` (`ok` / `bad`), apoi `python tools/eval_gold.py gold.csv --population gold.csv.population.json` arata precizia si recall-ul pentru fiecare prag si cel mai mic prag cu precizie >= 98%. Etichetarea e munca omului: pana atunci pragurile sunt estimari.
+
+**Teste de regresie**: `tests/fixtures/qa/rows.jsonl` + `tests/test_qa_regression.py` tin randurile reale din issue-urile QA #8-#20; o schimbare de filtru care readuce unul dintre ele pica testul.
