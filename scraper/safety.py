@@ -29,7 +29,7 @@ HISTORY_KEEP = 3
 SPIKE_FACTOR, SPIKE_MIN = 5, 20
 ZERO_MEDIAN_MIN = 3
 CLOSED_STATUSES = (404, 410)
-ATS_METHODS = {"greenhouse", "lever", "workable", "recruitee", "smartrecruiters", "personio", "workday", "ashby"}
+ATS_METHODS = {"greenhouse", "lever", "lever_eu", "workable", "recruitee", "smartrecruiters", "personio", "workday", "ashby"}
 UNHEALTHY_FLAGS = {"truncated", "engine_error", "suspect_zero", "checks_capped", "hard_timeout", "recipe_drift", "cold_skip"}
 
 

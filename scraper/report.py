@@ -16,7 +16,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-ATS_NAMES = {"greenhouse", "lever", "workable", "recruitee", "smartrecruiters", "personio", "workday", "ashby"}
+ATS_NAMES = {"greenhouse", "lever", "lever_eu", "workable", "recruitee", "smartrecruiters", "personio", "workday", "ashby"}
 
 
 def read_jsonl(path: Path) -> list[dict]:

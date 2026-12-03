@@ -182,6 +182,24 @@ def parse_lever(company: str, data: list) -> list[dict]:
     return dedupe(jobs)
 
 
+def parse_ashby(company: str, data: dict) -> list[dict]:
+    """Jobs from an Ashby posting-api job board JSON."""
+    jobs = []
+    for j in (data or {}).get("jobs", []):
+        if j.get("isListed") is False:
+            continue
+        addr = ((j.get("address") or {}).get("postalAddress")) or {}
+        signals = [j.get("location") or "", *[
+            (x.get("location") if isinstance(x, dict) else str(x)) or "" for x in j.get("secondaryLocations") or []],
+            addr.get("addressLocality") or "", addr.get("addressCountry") or ""]
+        remote = ["remote"] if j.get("isRemote") else [j.get("workplaceType") or ""]
+        job = build_job(company, j.get("title") or "", j.get("jobUrl") or j.get("applyUrl") or "", signals, remote)
+        if job and j.get("isRemote") and "remote" not in job["remote"]:
+            job["remote"] = ["remote"]
+        jobs.append(job)
+    return dedupe(jobs)
+
+
 def parse_workable(company: str, data: dict) -> list[dict]:
     """Jobs from a Workable widget JSON."""
     jobs = []
@@ -240,7 +258,9 @@ def parse_personio(company: str, slug: str, xml_text: str) -> list[dict]:
 
 _ATS_PATTERNS = [
     ("greenhouse", re.compile(r"(?:boards|job-boards)\.greenhouse\.io/(?:embed/job_board\?for=)?([a-z0-9_-]+)", re.I)),
-    ("lever", re.compile(r"jobs\.(?:eu\.)?lever\.co/([a-z0-9_-]+)", re.I)),
+    ("lever_eu", re.compile(r"jobs\.eu\.lever\.co/([a-z0-9_-]+)", re.I)),
+    ("lever", re.compile(r"jobs\.lever\.co/([a-z0-9_-]+)", re.I)),
+    ("ashby", re.compile(r"jobs\.ashbyhq\.com/([A-Za-z0-9._%-]+)", re.I)),
     ("workable", re.compile(r"apply\.workable\.com/([a-z0-9_-]+)", re.I)),
     ("recruitee", re.compile(r"([a-z0-9-]+)\.recruitee\.com", re.I)),
     ("smartrecruiters", re.compile(r"(?:jobs|careers)\.smartrecruiters\.com/([A-Za-z0-9_-]+)")),
@@ -264,6 +284,8 @@ def ats_url(ats: str, slug: str) -> str:
     return {
         "greenhouse": f"https://boards-api.greenhouse.io/v1/boards/{slug}/jobs?content=true",
         "lever": f"https://api.lever.co/v0/postings/{slug}?mode=json",
+        "lever_eu": f"https://api.eu.lever.co/v0/postings/{slug}?mode=json",
+        "ashby": f"https://api.ashbyhq.com/posting-api/job-board/{slug}?includeCompensation=true",
         "workable": f"https://apply.workable.com/api/v1/widget/accounts/{slug}?details=true",
         "recruitee": f"https://{slug}.recruitee.com/api/offers/",
         "smartrecruiters": f"https://api.smartrecruiters.com/v1/companies/{slug}/postings?limit=100",
@@ -281,8 +303,8 @@ def parse_ats(ats: str, company: str, slug: str, body: str) -> list[dict]:
         return []
     if ats == "smartrecruiters":
         return parse_smartrecruiters(company, slug, data)
-    return {"greenhouse": parse_greenhouse, "lever": parse_lever,
-            "workable": parse_workable, "recruitee": parse_recruitee}[ats](company, data)
+    return {"greenhouse": parse_greenhouse, "lever": parse_lever, "lever_eu": parse_lever,
+            "ashby": parse_ashby, "workable": parse_workable, "recruitee": parse_recruitee}[ats](company, data)
 
 
 # ---------- JobPosting JSON-LD ----------

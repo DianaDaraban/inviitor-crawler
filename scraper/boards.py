@@ -10,7 +10,7 @@ import json
 from . import jobs as J
 from . import workday as WD
 
-ATS_KINDS = ("greenhouse", "lever", "workable", "recruitee", "smartrecruiters", "personio")
+ATS_KINDS = ("greenhouse", "lever", "lever_eu", "ashby", "workable", "recruitee", "smartrecruiters", "personio")
 
 
 def fetch_boards(config: dict, get, post, *, on_board=None) -> list[dict]:

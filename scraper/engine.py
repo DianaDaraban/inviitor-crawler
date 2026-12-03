@@ -33,7 +33,7 @@ from . import model as M
 from . import jobcheck as V
 from . import workday as WD
 
-ATS_HOSTS = ("greenhouse.io", "lever.co", "workable.com", "recruitee.com", "smartrecruiters.com", "personio.de", "personio.com", "myworkdayjobs.com")
+ATS_HOSTS = ("greenhouse.io", "lever.co", "ashbyhq.com", "workable.com", "recruitee.com", "smartrecruiters.com", "personio.de", "personio.com", "myworkdayjobs.com")
 ANOFM_HOST = "mediere.anofm.ro"
 
 
