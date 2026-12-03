@@ -1,7 +1,8 @@
-name: inviitor-crawler run (dry-run, resumable)
+name: inviitor-crawler run (resumable)
 
 # Runs the firm-website + jobs scraping in slices of ~5.5 h and starts the next slice by itself until done.
-# DRY-RUN: writes only to the `run-state` branch of THIS repo. Nothing is sent to peViitor / inviitor / any database.
+# The crawl itself writes only to the `run-state` branch of THIS repo. The step "Publish (go_live)" then SENDS the cleaned jobs to
+# api.peviitor.ro (and deletes the ones the filters reject); stop it with CRAWLER_PUBLISH=false, or everything with CRAWLER_PAUSE=true.
 # Pause: set repo variable CRAWLER_PAUSE=true (Settings > Secrets and variables > Actions > Variables) or add a file STOP to run-state.
 
 # CONTINUOUS: a scheduled run (hourly; GitHub often skips some) starts a NEW pass over all firms as soon as the previous
@@ -98,12 +99,15 @@ jobs:
         run: python -m scraper.report --state state_repo --summary "$GITHUB_STEP_SUMMARY"
 
       - name: Publish (go_live)
+        id: publish
         # Sends the jobs found so far to api.peviitor.ro, after cleaning them to the standard and skipping firms that
         # have a scraper, a reservation or jobs of another scraper. Switch off: repo variable CRAWLER_PUBLISH=false.
         # The ledger (what was published) lives on its own branch `publish-state`; the log is in publish_log.jsonl there.
         # Safety: CRAWLER_PAUSE_PUBLISH=true writes nothing; CRAWLER_PAUSE_DELETE=true deletes nothing (both are repo variables).
         # Every change is archived in deleted_jobs.jsonl on publish-state; undo with `python -m scraper.restore`.
         if: always() && steps.gate.outputs.go == 'true' && steps.cycle.outputs.skip != 'true' && vars.CRAWLER_PUBLISH != 'false'
+        # continue-on-error: a failing publish must not lose the crawl state or break the chain of slices (Save state and Next slice
+        # still run); the failure is NOT hidden: the last step of the job turns it red again.
         continue-on-error: true
         env:
           CRAWLER_PAUSE_PUBLISH: ${{ vars.CRAWLER_PAUSE_PUBLISH }}
@@ -146,3 +150,10 @@ jobs:
         run: |
           if [ "$(gh variable get CRAWLER_PAUSE 2>/dev/null)" = "true" ]; then echo "paused"; exit 0; fi
           gh workflow run crawler-run.yml --ref "${{ github.ref_name }}" -f minutes=330
+
+      - name: Fail the job if the publish step failed
+        # Last step on purpose: state is saved and the next slice is queued by now, but a broken publish shows as a red run.
+        if: always() && steps.publish.outcome == 'failure'
+        run: |
+          echo "::error::Publish (go_live) failed in this slice: see that step's log. State was saved and the next slice was queued."
+          exit 1
