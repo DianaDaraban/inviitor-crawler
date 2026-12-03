@@ -117,7 +117,7 @@ def test_cli_roundtrip(tmp_path):
 
 # ---------- integration against a real PostgreSQL ----------
 
-PG = os.environ.get("CRAWLER_PG_URL") or os.environ.get("KONIG_PG_URL")
+PG = os.environ.get("CRAWLER_PG_URL")
 needs_pg = pytest.mark.skipif(not (PG and shutil.which("psql")), reason="set CRAWLER_PG_URL and install psql")
 
 

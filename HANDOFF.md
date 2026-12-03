@@ -111,14 +111,14 @@ Acum `Net.max_bytes` decide (boards: 60 MB). `boards.py`: 185 -> 250 joburi.
 
 - Workflow: `.github/workflows/crawler-run.yml` (doar manual). Lucreaza ~5.5 h, salveaza starea pe branch-ul `run-state` si porneste singur urmatoarea felie pana termina.
 - Pasi: 1) `powershell -ExecutionPolicy Bypass -File tools\seed_run_state.ps1` (o data, urca lista de firme + progresul de pe PC); 2) GitHub > Actions > "inviitor-crawler run" > Run workflow.
-- Oprire: variabila de repo `CRAWLER_PAUSE=true` (merge si vechiul `KONIG_PAUSE`) sau fisier `STOP` in `run-state`. Starea e in `run-state` (docs.jsonl, out/jobs.jsonl, run_summary.json).
+- Oprire: variabila de repo `CRAWLER_PAUSE=true` sau fisier `STOP` in `run-state`. Starea e in `run-state` (docs.jsonl, out/jobs.jsonl, run_summary.json).
 - Nu scrie nicaieri in afara de acest repo. `scrape.yml` (cron zilnic mostenit, putea scrie in API) a fost scos din cron, ramane doar manual.
 - Neverificat: daca ANAF/site-urile raspund de pe IP-urile GitHub, minutele gratuite (repo privat: 2000/luna) si regulile GitHub pentru rulari lungi.
 
 
 ## Transfer / predare (2026-11-29)
 - Proiectul se numeste inviitor-crawler (repo, workflow, user agent). Fisiere: `.github/workflows/crawler-run.yml`, `CRAWLER.md`, `scraper/crawler.py`; identificatorul vechi din documentele de firma, `konig-python-scraper`, ramane recunoscut si e migrat la linkul workflow-ului.
-- Pauza in Actions: variabila de repo `CRAWLER_PAUSE=true` (fosta `KONIG_PAUSE` / `DERKAISER_PAUSE`) sau fisierul `STOP` pe branch-ul `run-state`. Branch-ul `run-state` (orphan, force-push) tine starea rularii: se pastreaza la transfer.
+- Pauza in Actions: variabila de repo `CRAWLER_PAUSE=true` sau fisierul `STOP` pe branch-ul `run-state`. Branch-ul `run-state` (orphan, force-push) tine starea rularii: se pastreaza la transfer.
 - Teste: `py -m pytest -q` -> 601 trecute, 12 sarite.
 - Ramane DRY-RUN: nu scrie in peViitor/Solr/nicio baza. Portalurile (BestJobs, eJobs, OLX, Publi24, Lajumate, Undelucram) doar cu permisiune scrisa. Fara ocolire de Cloudflare/bot-detection. GDPR: minimizare date.
 - Rezultatul ultimei rulari complete (488.297/488.297 firme) nu e in repo (date mari); se pastreaza separat la Mihai.

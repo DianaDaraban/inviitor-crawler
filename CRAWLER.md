@@ -154,7 +154,7 @@ Din 2026-11-29 inviitor-crawler scrie joburile in peViitor (nu mai e doar dry-ru
   poate citi, nu se publica nimic); peViitor are deja joburi pentru CIF cu URL-uri care nu sunt ale lui inviitor-crawler; interogarea API pica.
   API-ul raspunde 404 „No jobs for CIF" pentru o firma fara joburi: asta inseamna firma libera.
 - Evidenta: branch-ul `publish-state` (publish_state.json = ce s-a publicat, publish_log.jsonl = fiecare trimitere).
-- Oprire: variabila de repo `CRAWLER_PUBLISH=false` (opreste doar publicarea) sau `CRAWLER_PAUSE=true` (opreste tot); numele vechi `KONIG_*` merg in continuare.
+- Oprire: variabila de repo `CRAWLER_PUBLISH=false` (opreste doar publicarea) sau `CRAWLER_PAUSE=true` (opreste tot).
 - Documente de companie (decizia lui Mihai, 2026-11-29): inviitor-crawler creeaza si compania, ca din companie sa se ajunga la joburile ei (legatura = CIF: `company.id` = `job.cif`). Compania se face din cautarea lui inviitor-crawler: ANAF (nume, adresa, status) + site-ul gasit; una care exista deja in peViitor (GET /v1/company/?cif=) nu se suprascrie niciodata; firma inactiva sau cu document invalid nu se scrie (nici joburile ei). Oprire: `--no-companies`.
 Joburile disparute de pe site nu sunt sterse de inviitor-crawler.
 - Neacoperit: titlurile ALL UPPER (49%, decizie pendinte cu Ale) raman cum sunt pe site.
@@ -182,7 +182,7 @@ Go_live sterge singur, la fiecare rulare, joburile publicate de inviitor-crawler
 
 **Duplicate**: acelasi post (firma + titlu normalizat + localitate) sub mai multe URL-uri se publica o singura data, cu URL-ul preferat (ATS, fara query, cel mai scurt). Cele deja publicate se retrag treptat (max 10% din ce e publicat pe rulare, doar daca URL-ul preferat e deja live), motiv `DUPLICATE_OF:<url>`.
 
-**Plase de siguranta** (`scraper/safety.py`): `CRAWLER_PAUSE_PUBLISH=true` (nu scrie nimic), `CRAWLER_PAUSE_DELETE=true` (nu sterge nimic), plafoane pe rulare (joburi trimise, firme noi), carantina la salt de 5x sau cadere la zero a unei firme, joburi inchise doar la raspuns sanatos de la ATS sau link mort vazut de doua ori la 24 h, plafonul de 10% la epurare (alerta `purge_aborted` daca se depaseste). Fiecare stergere se arhiveaza in `deleted_jobs.jsonl` (ledger): `python -m scraper.restore --ledger pub_repo --run-id <id> [--cif ...] [--dry-run]` o anuleaza. Rulare de proba pe ~5% din firme: workflow_dispatch cu `canary=20` sau `--canary 20`. Numele vechi `KONIG_*` ale variabilelor merg in continuare.
+**Plase de siguranta** (`scraper/safety.py`): `CRAWLER_PAUSE_PUBLISH=true` (nu scrie nimic), `CRAWLER_PAUSE_DELETE=true` (nu sterge nimic), plafoane pe rulare (joburi trimise, firme noi), carantina la salt de 5x sau cadere la zero a unei firme, joburi inchise doar la raspuns sanatos de la ATS sau link mort vazut de doua ori la 24 h, plafonul de 10% la epurare (alerta `purge_aborted` daca se depaseste). Fiecare stergere se arhiveaza in `deleted_jobs.jsonl` (ledger): `python -m scraper.restore --ledger pub_repo --run-id <id> [--cif ...] [--dry-run]` o anuleaza. Rulare de proba pe ~5% din firme: workflow_dispatch cu `canary=20` sau `--canary 20`.
 
 **Alerte**: `tools/alert_issue.py` deschide (sau completeaza) UN singur issue cu eticheta `crawler-alert` cand o rulare a oprit ceva din siguranta. **Raport saptamanal**: `quality-weekly.yml` (luni) pune in summary cate joburi s-au trimis / sters / inchis si de ce.
 

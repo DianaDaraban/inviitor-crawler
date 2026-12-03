@@ -156,12 +156,12 @@ def test_restore_puts_back_what_a_run_deleted(tmp_path):
     assert json.loads((led / "publish_state.json").read_text())[CIF] == ["https://x.ro/j/2"]
 
 
-def test_old_konig_variable_names_still_work_and_the_new_ones_win():
-    assert safety.switches({"KONIG_PAUSE_PUBLISH": "1"})["publish"] is True
-    assert safety.switches({"KONIG_PUBLISH": "false"})["publish"] is True
-    assert safety.switches({"KONIG_PAUSE_DELETE": "true"})["delete"] is True
+def test_only_crawler_variable_names_are_read():
+    assert safety.switches({"CRAWLER_PAUSE_PUBLISH": "1"})["publish"] is True
+    assert safety.switches({"CRAWLER_PUBLISH": "false"})["publish"] is True
     assert safety.switches({"CRAWLER_PAUSE_DELETE": "true"})["delete"] is True
+    assert safety.switches({"KONIG_PAUSE_PUBLISH": "1", "KONIG_PAUSE_DELETE": "1"}) == {"publish": False, "delete": False}
     assert safety.switches({}) == {"publish": False, "delete": False}
     assert safety.env_var({"CRAWLER_X": "new", "KONIG_X": "old"}, "X") == "new"
-    assert safety.env_var({"KONIG_X": "old"}, "X") == "old"
+    assert safety.env_var({"KONIG_X": "old"}, "X") is None
     assert safety.env_var({}, "X") is None

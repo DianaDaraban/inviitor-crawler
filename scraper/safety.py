@@ -2,8 +2,8 @@
 
 Pure helpers used by ``go_live.run``; nothing here talks to peViitor except through the callables passed in.
 
-* kill-switches: repo variables ``CRAWLER_PAUSE_PUBLISH`` (no writes at all) and ``CRAWLER_PAUSE_DELETE`` (no deletions). The old
-  ``KONIG_PUBLISH=false`` / ``CRAWLER_PUBLISH=false`` keeps working as "pause publish" (every ``KONIG_*`` name still works). Read at the start of the step, not only of the workflow.
+* kill-switches: repo variables ``CRAWLER_PAUSE_PUBLISH`` (no writes at all) and ``CRAWLER_PAUSE_DELETE`` (no deletions). 
+  ``CRAWLER_PUBLISH=false`` is the same as "pause publish". Read at the start of the step, not only of the workflow.
 * caps per run: uploads, new firms, deletions per firm for the *uncertain* signals (absence, dead link). A rule veto
   (not a job, abroad) is deterministic and only bound by the global purge cap in ``go_live``.
 * anomalies: a firm that goes from several jobs to zero (``suspect_zero``) or suddenly shows 5x more (``suspect_spike``)
@@ -38,8 +38,8 @@ def _truthy(value: str | None) -> bool:
 
 
 def env_var(env, name: str) -> str | None:
-    """CRAWLER_<name>, else the old KONIG_<name> (repo variables set before the rename keep working)."""
-    return env.get("CRAWLER_" + name) or env.get("KONIG_" + name) or None
+    """The value of CRAWLER_<name>, or None when unset/empty."""
+    return env.get("CRAWLER_" + name) or None
 
 
 def switches(env=None) -> dict[str, bool]:

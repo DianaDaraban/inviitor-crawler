@@ -2,7 +2,7 @@ name: inviitor-crawler run (dry-run, resumable)
 
 # Runs the firm-website + jobs scraping in slices of ~5.5 h and starts the next slice by itself until done.
 # DRY-RUN: writes only to the `run-state` branch of THIS repo. Nothing is sent to peViitor / inviitor / any database.
-# Pause: set repo variable CRAWLER_PAUSE=true (the old KONIG_PAUSE still works) (Settings > Secrets and variables > Actions > Variables) or add a file STOP to run-state.
+# Pause: set repo variable CRAWLER_PAUSE=true (Settings > Secrets and variables > Actions > Variables) or add a file STOP to run-state.
 
 # CONTINUOUS: a scheduled run (hourly; GitHub often skips some) starts a NEW pass over all firms as soon as the previous
 # pass has finished (a pass takes about 5 days of chained slices). While a pass is still running, a scheduled run just
@@ -47,7 +47,7 @@ jobs:
       - name: Pause switch
         id: gate
         run: |
-          if [ "${{ vars.CRAWLER_PAUSE || vars.KONIG_PAUSE }}" = "true" ]; then echo "go=false" >> "$GITHUB_OUTPUT"; echo "Paused by CRAWLER_PAUSE"; else echo "go=true" >> "$GITHUB_OUTPUT"; fi
+          if [ "${{ vars.CRAWLER_PAUSE }}" = "true" ]; then echo "go=false" >> "$GITHUB_OUTPUT"; echo "Paused by CRAWLER_PAUSE"; else echo "go=true" >> "$GITHUB_OUTPUT"; fi
 
       - uses: actions/setup-python@v5
         if: steps.gate.outputs.go == 'true'
@@ -103,13 +103,13 @@ jobs:
         # The ledger (what was published) lives on its own branch `publish-state`; the log is in publish_log.jsonl there.
         # Safety: CRAWLER_PAUSE_PUBLISH=true writes nothing; CRAWLER_PAUSE_DELETE=true deletes nothing (both are repo variables).
         # Every change is archived in deleted_jobs.jsonl on publish-state; undo with `python -m scraper.restore`.
-        if: always() && steps.gate.outputs.go == 'true' && steps.cycle.outputs.skip != 'true' && vars.CRAWLER_PUBLISH != 'false' && vars.KONIG_PUBLISH != 'false'
+        if: always() && steps.gate.outputs.go == 'true' && steps.cycle.outputs.skip != 'true' && vars.CRAWLER_PUBLISH != 'false'
         continue-on-error: true
         env:
-          CRAWLER_PAUSE_PUBLISH: ${{ vars.CRAWLER_PAUSE_PUBLISH || vars.KONIG_PAUSE_PUBLISH }}
-          CRAWLER_PAUSE_DELETE: ${{ vars.CRAWLER_PAUSE_DELETE || vars.KONIG_PAUSE_DELETE }}
-          CRAWLER_PUBLISH: ${{ vars.CRAWLER_PUBLISH || vars.KONIG_PUBLISH }}
-          CRAWLER_QUALITY_GATE: ${{ vars.CRAWLER_QUALITY_GATE || vars.KONIG_QUALITY_GATE }}   # empty/reject (default) or strict: see CRAWLER.md
+          CRAWLER_PAUSE_PUBLISH: ${{ vars.CRAWLER_PAUSE_PUBLISH }}
+          CRAWLER_PAUSE_DELETE: ${{ vars.CRAWLER_PAUSE_DELETE }}
+          CRAWLER_PUBLISH: ${{ vars.CRAWLER_PUBLISH }}
+          CRAWLER_QUALITY_GATE: ${{ vars.CRAWLER_QUALITY_GATE }}   # empty/reject (default) or strict: see CRAWLER.md
         run: |
           url="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
           git clone -q --depth 1 --branch publish-state "$url" pub_repo 2>/dev/null || { mkdir pub_repo; git -C pub_repo init -q -b publish-state; git -C pub_repo remote add origin "$url"; }
@@ -144,5 +144,5 @@ jobs:
       - name: Next slice
         if: always() && steps.gate.outputs.go == 'true' && steps.cycle.outputs.skip != 'true' && steps.work.outputs.finished == 'false' && steps.work.outputs.failed == 'false'
         run: |
-          if [ "$(gh variable get CRAWLER_PAUSE 2>/dev/null || gh variable get KONIG_PAUSE 2>/dev/null)" = "true" ]; then echo "paused"; exit 0; fi
+          if [ "$(gh variable get CRAWLER_PAUSE 2>/dev/null)" = "true" ]; then echo "paused"; exit 0; fi
           gh workflow run crawler-run.yml --ref "${{ github.ref_name }}" -f minutes=330
