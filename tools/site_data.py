@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from scraper import go_live  # noqa: E402
+from scraper import exclusions, go_live  # noqa: E402
 
 EXCLUDED_CATEGORIES = {"INVALIDA"}
 
@@ -77,8 +77,9 @@ def effective_state(state: Path) -> Path:
     return state
 
 
-def build(state: Path, firms_dir: Path, out: Path) -> dict:
+def build(state: Path, firms_dir: Path, out: Path, exclusions_path: Path | None = None) -> dict:
     state = effective_state(state)
+    excl = exclusions.load(exclusions_path) if exclusions_path else {"firms": {}, "jobs": {}}
     jobs_by_cif = go_live.load_jobs(state / "out" / "jobs.jsonl")
     # the day inviitor-crawler found each ad (the cleaned job carries the cleaning day, which would always read "today")
     found_on: dict[str, str] = {}
@@ -93,7 +94,7 @@ def build(state: Path, firms_dir: Path, out: Path) -> dict:
     firms = []
     for d in sites:
         cif = str(d.get("id", "")).zfill(8)
-        if not d.get("id") or cif in invalid:
+        if not d.get("id") or cif in invalid or cif in excl["firms"]:
             continue
         i = info.get(cif, {})
         site = (d.get("website") or [""])[0]
@@ -103,10 +104,12 @@ def build(state: Path, firms_dir: Path, out: Path) -> dict:
 
     jobs = []
     for cif, js in jobs_by_cif.items():
-        if cif in invalid:
+        if cif in invalid or cif in excl["firms"]:
             continue
         judet = info.get(cif, {}).get("judet", "")
         for j in js:
+            if exclusions.is_excluded(excl, cif, j["url"]):
+                continue
             jobs.append([j["title"], j["company"], cif, j["location"], j["url"], j.get("workmode", ""), found_on.get(j["url"], ""), judet])
     jobs.sort(key=lambda r: (r[6], r[0]), reverse=True)
 
@@ -126,8 +129,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--state", required=True)
     ap.add_argument("--firms-dir", required=True, help="evidence repo folder data/konig")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--exclusions", default=None, help="exclusions.json of the ledger (firms / jobs removed by hand)")
     args = ap.parse_args(argv)
-    print(json.dumps(build(Path(args.state), Path(args.firms_dir), Path(args.out))), flush=True)
+    print(json.dumps(build(Path(args.state), Path(args.firms_dir), Path(args.out), Path(args.exclusions) if args.exclusions else None)), flush=True)
     return 0
 
 

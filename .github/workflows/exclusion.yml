@@ -1,0 +1,67 @@
+name: exclusion (scoate firma / scoate jobul)
+
+# The buttons of the site open a pre-filled issue: "[scoate-firma] <CIF>" or "[scoate-job] <link>" (and
+# "[reactiveaza-...]" to undo). This workflow applies it to exclusions.json on the publish-state branch, but only when the
+# author is an owner / member / collaborator of the repository. The publisher (go_live) then deletes the jobs from peViitor
+# at its next run and never sends them again; the site is rebuilt at once.
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+  actions: write
+
+concurrency:
+  group: exclusion
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    if: startsWith(github.event.issue.title, '[scoate-') || startsWith(github.event.issue.title, '[reactiveaza-')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      # untrusted text goes through the environment, never through the shell script itself
+      ISSUE_TITLE: ${{ github.event.issue.title }}
+      ISSUE_BODY: ${{ github.event.issue.body }}
+      ISSUE_BY: ${{ github.event.issue.user.login }}
+      ISSUE_ASSOC: ${{ github.event.issue.author_association }}
+      ISSUE_NUMBER: ${{ github.event.issue.number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Apply
+        id: apply
+        run: |
+          url="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          git clone -q --depth 1 --branch publish-state "$url" pub_repo 2>/dev/null || { mkdir pub_repo; git -C pub_repo init -q -b publish-state; git -C pub_repo remote add origin "$url"; }
+          set +e
+          python tools/apply_exclusion.py --ledger pub_repo --title "$ISSUE_TITLE" --body "$ISSUE_BODY" --by "$ISSUE_BY" --assoc "$ISSUE_ASSOC" --issue "$ISSUE_NUMBER" > result.txt
+          code=$?
+          set -e
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          cat result.txt
+          if [ "$code" = "0" ]; then
+            cd pub_repo
+            git config user.name "crawler-bot"; git config user.email "crawler-bot@users.noreply.github.com"
+            git add exclusions.json
+            git commit -q -m "exclusion: issue #${ISSUE_NUMBER}"
+            for i in 1 2 3; do git push -q origin publish-state && break; git pull -q --rebase origin publish-state; done
+          fi
+
+      - name: Answer and close
+        if: steps.apply.outputs.code != '4'
+        run: |
+          gh issue comment "$ISSUE_NUMBER" --body-file result.txt
+          gh issue close "$ISSUE_NUMBER" --reason completed
+
+      - name: Rebuild the site
+        if: steps.apply.outputs.code == '0'
+        run: gh workflow run site.yml

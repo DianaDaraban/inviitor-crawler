@@ -30,6 +30,8 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outli
 .bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 2px 10px;color:var(--mut);font-size:14px}
 .btn{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 12px;border-radius:8px;cursor:pointer;text-decoration:none;display:inline-block}
 .btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.dng{color:#b42318;border-color:#f3c0bb;background:transparent;font-size:13px;padding:5px 10px}
+.adm{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
 .btn:hover{filter:brightness(.97)}
 .list{display:grid;gap:10px}
 .job{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:6px}
@@ -120,6 +122,13 @@ footer{border-top:1px solid var(--line);color:var(--mut);font-size:13px;padding:
 var $ = function (id) { return document.getElementById(id); };
 var S = { jobs: [], firms: [], meta: {}, jobsShown: 30, firmsShown: 50, fJobs: [], fFirms: [] };
 var PAGE_J = 30, PAGE_F = 50;
+/* admin mode: open the page once with ?admin=1 (stored in this browser; ?admin=0 turns it off). It only shows the buttons "Scoate firma" / "Scoate jobul":
+   they open a pre-filled GitHub issue, and the repository workflow obeys it only when the author is a collaborator of the repo. */
+var ADMIN = (function () { try { var q = new URLSearchParams(location.search).get("admin"); if (q === "1") localStorage.setItem("inv_admin", "1"); else if (q === "0") localStorage.removeItem("inv_admin"); return localStorage.getItem("inv_admin") === "1"; } catch (e) { return false; } })();
+var ISSUE_NEW = "https://github.com/peviitor-scrapers/inviitor-crawler/issues/new";
+function issueUrl(title, body) { return ISSUE_NEW + "?title=" + encodeURIComponent(title) + "&body=" + encodeURIComponent(body); }
+function btnJob(r) { return '<a class="btn dng" target="_blank" rel="noopener noreferrer" href="' + esc(issueUrl("[scoate-job] " + r[J.URL], "Job: " + r[J.TITLU] + "\nFirma: " + r[J.FIRMA] + "\nMotiv: ")) + '">Scoate jobul</a>'; }
+function btnFirm(cif, name) { return '<a class="btn dng" target="_blank" rel="noopener noreferrer" href="' + esc(issueUrl("[scoate-firma] " + cif, "Firma: " + name + "\nMotiv: ")) + '">Scoate firma</a>'; }
 
 function norm(s) { return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); }
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -187,7 +196,7 @@ function jobCard(r) {
   var jd = r[J.JUDET] && r[J.LOC].indexOf(r[J.JUDET]) === -1 ? '<span class="chip n">' + esc(r[J.JUDET]) + "</span>" : "";
   var dat = r[J.DATA] ? '<span class="chip n">găsit ' + esc(r[J.DATA]) + "</span>" : "";
   return '<article class="job"><h3>' + esc(r[J.TITLU]) + '</h3><div class="co"><a href="#joburi?cif=' + encodeURIComponent(r[J.CIF]) + '" data-cif="' + esc(r[J.CIF]) + '">' + esc(r[J.FIRMA]) + "</a> · " + esc(host(r[J.URL])) + "</div>" +
-    '<div class="chips">' + locs + wm + jd + dat + '</div><div class="row"><span></span>' +
+    '<div class="chips">' + locs + wm + jd + dat + '</div><div class="row"><span class="adm">' + (ADMIN ? btnJob(r) + btnFirm(r[J.CIF], r[J.FIRMA]) : "") + '</span>' +
     (url ? '<a class="btn pri" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer nofollow">Vezi anunțul ↗</a>' : "") + "</div></article>";
 }
 function renderJobs(reset) {
@@ -228,7 +237,7 @@ function renderFirms(reset) {
   $("f-count").innerHTML = "<b>" + fmt(f.length) + "</b> firme";
   $("f-body").innerHTML = shown.length ? shown.map(function (r) {
     var url = safeUrl(r[F.SITE]);
-    return "<tr><td><b>" + esc(r[F.NUME]) + '</b><br><span style="color:var(--mut);font-size:12px">CIF ' + esc(r[F.CIF].replace(/^0+/, "")) + "</span></td><td>" + esc(r[F.JUDET] || "—") + '</td><td class="num">' + fmt(r[F.ANG]) + '</td><td class="num">' + money(r[F.CIFRA]) + "</td><td>" +
+    return "<tr><td><b>" + esc(r[F.NUME]) + '</b><br><span style="color:var(--mut);font-size:12px">CIF ' + esc(r[F.CIF].replace(/^0+/, "")) + "</span>" + (ADMIN ? '<div class="adm">' + btnFirm(r[F.CIF], r[F.NUME]) + "</div>" : "") + "</td><td>" + esc(r[F.JUDET] || "—") + '</td><td class="num">' + fmt(r[F.ANG]) + '</td><td class="num">' + money(r[F.CIFRA]) + "</td><td>" +
       (url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer nofollow">' + esc(host(url)) + "</a>" : "—") + '</td><td class="num">' +
       (r[F.JOBURI] ? '<a href="#joburi?cif=' + encodeURIComponent(r[F.CIF]) + '" data-cif="' + esc(r[F.CIF]) + '">' + r[F.JOBURI] + "</a>" : "0") + "</td></tr>";
   }).join("") : '<tr><td colspan="6"><div class="empty">Nicio firmă pentru filtrele alese.</div></td></tr>';
@@ -251,7 +260,7 @@ function init() {
     var m = S.meta;
     $("stats").innerHTML = [["firme verificate la ANAF", m.firms_checked], ["firme cu site găsit", m.firms_with_site], ["firme cu joburi", m.firms_with_jobs], ["joburi", m.jobs]]
       .map(function (x) { return '<div class="stat"><b>' + fmt(x[1]) + "</b> " + x[0] + "</div>"; }).join("");
-    $("gen").textContent = m.generated || "—"; $("chk").textContent = fmt(m.firms_checked);
+    $("gen").textContent = m.generated || "—"; if (ADMIN) $("gen").insertAdjacentHTML("afterend", ' · <b>mod admin</b> (<a href="?admin=0">oprește</a>)'); $("chk").textContent = fmt(m.firms_checked);
     var judJ = {}, judF = {}, locs = {};
     S.jobs.forEach(function (r) { if (r[J.JUDET]) judJ[r[J.JUDET]] = 1; r[J.LOC].forEach(function (l) { if (norm(l) !== "romania") locs[l] = (locs[l] || 0) + 1; }); });
     S.firms.forEach(function (r) { if (r[F.JUDET]) judF[r[F.JUDET]] = 1; });

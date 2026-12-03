@@ -42,8 +42,12 @@ jobs:
       - name: Fetch the evidence (firms list)
         run: git clone --depth 1 https://github.com/TheTatu13/white-gate.git evidenta
 
+      - name: Fetch the manual exclusions (branch publish-state)
+        run: |
+          git clone --depth 1 --branch publish-state "https://github.com/${{ github.repository }}.git" pub_repo 2>/dev/null || mkdir pub_repo
+
       - name: Build site data
-        run: python tools/site_data.py --state state_repo --firms-dir evidenta/data/konig --out site/data
+        run: python tools/site_data.py --state state_repo --firms-dir evidenta/data/konig --out site/data --exclusions pub_repo/exclusions.json
 
       - uses: actions/configure-pages@v5
 

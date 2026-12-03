@@ -38,7 +38,7 @@ from urllib.parse import urlparse
 
 import requests
 
-from . import anaf_batch, api, cleaning, jobscore, model, safety
+from . import anaf_batch, api, cleaning, exclusions, jobscore, model, safety
 from .company_doc import LEGACY_SCRAPER_FILES, build_company_doc, meets_conditions
 from .validate import validate_job
 
@@ -438,6 +438,9 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
     payloads = safety.load_json(led / "payloads.json", {})
     liveness = safety.load_json(led / "liveness.json", {})
     archive_path = led / "deleted_jobs.jsonl"
+    excl = exclusions.load(led / "exclusions.json")  # "scoate firma" / "scoate jobul": never sent again, deleted if live
+    jobs_by_cif = {c: kept for c, js in jobs_by_cif.items() if exclusions.norm_cif(c) not in excl["firms"]
+                   for kept in [[j for j in js if not exclusions.is_excluded(excl, c, j["url"])]] if kept}
     alerts: list[dict] = []
     stats = {"quarantined": len(quarantined), "firms_seen": len(jobs_by_cif), "firms_published": 0, "firms_skipped": 0, "jobs_sent": 0,
              "companies_created": 0, "companies_existing": 0, "jobs_purged": 0, "firms_new": 0, "jobs_closed": 0, "preview": preview,
@@ -490,6 +493,19 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
         for j in jobs_of_firm:
             if j["url"] in pub_set:
                 payloads[j["url"]] = j
+    if (excl["firms"] or excl["jobs"]) and not sw["delete"]:  # explicit decision of a maintainer: no cap, not limited to the canary
+        for cif, urls in sorted(published.items()):
+            gone = [u for u in urls if exclusions.is_excluded(excl, cif, u)]
+            for u in gone:
+                kind = exclusions.is_excluded(excl, cif, u)
+                if not preview:
+                    remove_job(cif, u, "MANUAL_EXCLUDED_" + kind.upper())
+                    sleep(PAUSE / 4)
+                note(cif=cif, action="preview-exclude" if preview else "exclude", url=u, why=kind)
+                stats["jobs_excluded"] = stats.get("jobs_excluded", 0) + 1
+            if gone and not preview:
+                published[cif] = [u for u in urls if u not in gone]
+                pub_path.write_text(json.dumps(published), encoding="utf-8")
     if purge:  # only URLs inviitor-crawler itself published, and only those the cleaning rejects today
         total_pub = sum(len(v) for v in published.values())
         total_bad = sum(1 for c, v in published.items() if c not in blocked and in_canary(c) for u in v if (c, u) in rejected)

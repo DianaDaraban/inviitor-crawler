@@ -118,7 +118,7 @@ jobs:
           cd pub_repo
           git config user.name "crawler-bot"; git config user.email "crawler-bot@users.noreply.github.com"
           git add -A
-          git diff --cached --quiet || { git commit -q -m "publish $(date -u +%FT%TZ)"; git push -q origin publish-state; }
+          git diff --cached --quiet || { git commit -q -m "publish $(date -u +%FT%TZ)"; for i in 1 2 3; do git push -q origin publish-state && break; git pull -q --rebase origin publish-state; done; }
 
       - name: Alert issue
         # Opens (or adds a comment to) ONE issue labelled crawler-alert when the publish run stopped something for safety.

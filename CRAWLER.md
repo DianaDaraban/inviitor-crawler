@@ -209,3 +209,17 @@ Oprit (se porneste explicit, nu e nevoie de el acum):
 - **Randare JavaScript**: `--no-render` in Actions (nu exista Chrome/Edge garantat); ruleaza doar local cu `CRAWLER_BROWSER`.
 - **Filtrul LLM** pe zona de carantina (0.45-0.75): neconstruit; `--quality-gate strict` tine doar acolo anunturile nesigure.
 
+## Scoate firma / scoate jobul
+
+Pe pagina publica (GitHub Pages) deschide **o singura data** `https://peviitor-scrapers.github.io/inviitor-crawler/?admin=1`
+(se retine in browser; `?admin=0` il opreste). Apar butoanele **Scoate jobul** si **Scoate firma** (pe cardul jobului si pe
+randul firmei). Butonul deschide un issue pre-completat, `[scoate-firma] <CIF>` sau `[scoate-job] <link>`; il trimiti
+(poti scrie un rand `Motiv: ...` in text). Pentru a anula: acelasi titlu cu `[reactiveaza-firma]` / `[reactiveaza-job]`.
+
+Ce se intampla (`.github/workflows/exclusion.yml`, `tools/apply_exclusion.py`):
+- se executa **doar** daca autorul issue-ului e proprietar, membru sau colaborator al repo-ului; altfel primeste un comentariu
+  de refuz si nu se schimba nimic. Textul issue-ului trece prin variabile de mediu, nu prin shell.
+- cererea ajunge in `exclusions.json` pe branch-ul `publish-state`; issue-ul primeste un comentariu si se inchide; pagina se reconstruieste.
+- la urmatoarea rulare de publicare (`go_live`), joburile excluse se sterg din peViitor (arhivate in `deleted_jobs.jsonl`, deci
+  `python -m scraper.restore` le poate readuce) si nu se mai trimit niciodata. Nu conteaza plafonul de 10% al epurarii (e o decizie
+  explicita); conteaza `CRAWLER_PAUSE_DELETE`. Documentul firmei din peViitor ramane (API-ul nu are stergere de firma), dar fara joburi.
