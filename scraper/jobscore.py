@@ -27,6 +27,9 @@ ATS_HOSTS = ("greenhouse.io", "lever.co", "workable.com", "ashbyhq.com", "smartr
              "bamboohr.com", "personio.de", "personio.com", "teamtailor.com", "breezy.hr", "jobs.eu", "myworkdayjobs.com",
              "eightfold.ai", "icims.com", "taleo.net", "successfactors.com", "join.com", "hirehive.com", "pinpointhq.com")
 
+# Official public job boards: every record is a vacancy registered with the state (ANOFM) or a public-sector competition (ANFP).
+OFFICIAL_HOSTS = ("mediere.anofm.ro", "posturi.gov.ro")
+
 _JOB_PATH = re.compile(r"/(?:cariere|cariera|career|careers|jobs?|job-|locuri?-de-munca|angajam\w*|posturi|post|vacan\w*|oportunit\w*|"
                        r"recrutare|lowongan|apply|position|opening)\b", re.I)
 # URL sections that are about something other than one vacancy (offers, products, company pages, location hubs, fairs).
@@ -35,7 +38,8 @@ _HUB_PATH = re.compile(r"/(?:oferte|oferta|produse|produs|servicii|serviciu|comp
 # A title that is a form / generic page, not a vacancy.
 _FORM_TITLE = re.compile(r"^(?:formular\w*|proces(?:ul)?\s+de\b|(?:posturi|pozitii|joburi|locuri\s+de\s+munca|oportunitati)\s+(?:disponibile|vacante|deschise|libere)|open\s+positions|candidatur|aplic(?:are|a)\b|apply\b|application\s+form|trimite\s+cv|cv\b|alatura|"
                          r"fa\s+parte|despre\b|prezentare|echipa\b|contact\b|cariere\b|careers?\b|joburi\b|jobs\b|vezi\b|toate\b|"
-                         r"reject\s+all|accept\b|am\s+inteles|descriere\b|detalii\b|citeste\b|read\s+more|setari|settings\b|cookie)")
+                         r"reject\s+all|accept\b|am\s+inteles|descriere\b|detalii\b|citeste\b|read\s+more|setari|settings\b|cookie|"
+                         r"aici\W*$|aplicati\b|descoperi\w*\s+mai|portofoliu\b|solutii\b|how\s+we\b|why\s+(?:join|us)\b|de\s+ce\b)")
 _GERMAN_MARK = re.compile(r"\bm\s*/\s*w\s*/\s*d\b", re.I)
 _AGENCY_WORDS = re.compile(
     r"\b(?:recrutare|recruitment|recruiting|staffing|human\s+resources|resurse\s+umane|headhunt\w*|manpower|workforce|"
@@ -59,7 +63,9 @@ _EXTRA_JOB_WORDS = re.compile(
     r"agronom\w*|freight|forwarder|merchandiser|foreman|brutar\w*|desenator\w*|electromecanic\w*|ucenic\w*|tinichigiu|tipograf\w*|"
     r"ambalator\w*|confectioner|arhitect\w*|analist\w*|cumparator\w*|biolog|chimist|fotograf\w*|videograf\w*|tehnolog\w*|"
     r"officer|executive|associate|representative|coordinator|supervisor|technician|operator\w*|dispatcher|accountant|assistant|"
-    r"specialist\w*|inspector|planner|buyer|trainer|stagiar\w*|ofiter\w*|ifronist\w*|ajutor|vanzari|vanzator\w*|gestionar(?:i)?|mecanic\w*)\b")
+    r"specialist\w*|inspector|planner|buyer|trainer|stagiar\w*|ofiter\w*|ifronist\w*|ajutor|vanzari|vanzator\w*|gestionar(?:i)?|mecanic\w*|"
+    r"colector\w*|architect|expert\w*|consilier\w*|macelar\w*|preparator\w*|tehnician\w*|profesor\w*|arhivar\w*|facilitator\w*|"
+    r"engineer|analyst|infirmier\w*|manager\w*|inginer\w*|director\w*|consultant\w*|developer\w*|designer\w*|contabil\w*|economist\w*)\b")
 
 
 # Cookie-banner / UI text that a scraper picked up instead of the real heading (the URL still names the vacancy).
@@ -94,6 +100,11 @@ def firm_incoherent(jobs: list[dict], min_jobs: int = 5, share: float = 0.8) -> 
         return False
     bare = sum(1 for j in jobs if not has_job_word(cleaning.fold(str(j.get("title") or ""))) and not host_is_ats(str(j.get("url") or "")))
     return bare / len(jobs) >= share
+
+
+def host_is_official(url: str) -> bool:
+    host = urlparse(url).netloc.lower()
+    return any(host == h or host.endswith("." + h) for h in OFFICIAL_HOSTS)
 
 
 def host_is_ats(url: str) -> bool:
@@ -144,9 +155,11 @@ def score(job: dict) -> tuple[float, list[str]]:
     ats = host_is_ats(url)
     if ats:
         add(0.25, "ats-host")
+    elif host_is_official(url):
+        add(0.25, "official-source")
     if has_word:
         add(0.15, "job-word-in-title")
-    elif not ats:
+    elif not ats and not host_is_official(url):
         add(-0.05, "no-job-word")
     path = urlparse(url).path or ""
     hub_m = _HUB_PATH.search(path)

@@ -207,7 +207,12 @@ Oprit (se porneste explicit, nu e nevoie de el acum):
 - **`--shard K/N`**: imparte firmele in N parti stabile (CRC32 pe CIF) pentru runneri paraleli. Folositi-l doar daca o felie
   de 6 ore nu mai ajunge; fiecare runner are propriul `--out`/`--schedule`.
 - **Randare JavaScript**: `--no-render` in Actions (nu exista Chrome/Edge garantat); ruleaza doar local cu `CRAWLER_BROWSER`.
-- **Filtrul LLM** pe zona de carantina (0.45-0.75): neconstruit; `--quality-gate strict` tine doar acolo anunturile nesigure.
+- **Filtrul LLM** pe zona de carantina (0.45-0.75): **neconstruit, intentionat**. Masurat pe 2.671 de randuri reale (2026-12-03):
+  banda de mijloc avea 115 joburi (4,9%), din care 71 erau ANOFM (sursa oficiala, scor mic doar pentru ca titlurile nu au cuvant de job) si
+  inca ~20 aveau titluri de ocupatie simple (Engineer, Architect, Colector...). Dupa corectiile deterministe (sursa oficiala `official-source`,
+  mai multe cuvinte de ocupatie, text de link / antete respinse: „aici", „Portofoliu de solutii", „How We Work") banda are **24 de joburi (1%)**,
+  iar 7 pagini fara rost au trecut in respinse. Un LLM ar costa o cheie de API, un prompt expus la text necontrolat de pe site-uri si ar decide
+  ~1% din joburi: nu merita acum. Se reia daca banda creste peste ~5% dupa un ciclu nou. `--quality-gate strict` tine doar acolo anunturile nesigure.
 
 ## Scoate firma / scoate jobul
 
