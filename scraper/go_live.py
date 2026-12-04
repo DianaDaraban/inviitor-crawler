@@ -515,7 +515,7 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
                 stats["jobs_excluded"] = stats.get("jobs_excluded", 0) + 1
             if gone and not preview:
                 published[cif] = [u for u in urls if u not in gone]
-                pub_path.write_text(json.dumps(published), encoding="utf-8")
+                safety.save_json(pub_path, published)
     if purge:  # only URLs inviitor-crawler itself published, and only those the cleaning rejects today
         total_pub = sum(len(v) for v in published.values())
         total_bad = sum(1 for c, v in published.items() if c not in blocked and in_canary(c) for u in v if (c, u) in rejected)
@@ -540,7 +540,7 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
                 note(cif=cif, action="preview-purge" if preview else "purge", url=u, why=reasons.get((cif, u), ""))
             if bad and not preview:
                 published[cif] = [u for u in urls if u not in bad]
-                pub_path.write_text(json.dumps(published), encoding="utf-8")
+                safety.save_json(pub_path, published)
             stats["jobs_purged"] += len(bad)
 
     if not sw["delete"] and dups:
@@ -558,7 +558,7 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
             note(cif=c, action="preview-dedupe" if preview else "dedupe", url=u, kept=dups[(c, u)])
             stats["jobs_deduped"] = stats.get("jobs_deduped", 0) + 1
         if todo and not preview:
-            pub_path.write_text(json.dumps(published), encoding="utf-8")
+            safety.save_json(pub_path, published)
 
     for cif, jobs in sorted(jobs_by_cif.items()):
         if max_firms is not None and stats["firms_published"] >= max_firms:
@@ -599,7 +599,7 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
                     comp_done.add(cif)
                     stats["companies_created"] += 1
                     note(cif=cif, company=doc["company"], action="company", website=doc["website"], location=doc["location"])
-                    comp_path.write_text(json.dumps(sorted(comp_done)), encoding="utf-8")
+                    safety.save_json(comp_path, sorted(comp_done))
                     sleep(PAUSE)
             except Exception as exc:  # no company, no jobs for this firm in this run
                 stats["firms_skipped"] += 1
@@ -630,7 +630,7 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
                 for j in chunk:
                     payloads[j["url"]] = j
                 note(cif=cif, company=chunk[0]["company"], action="upload", jobs=len(chunk), urls=[j["url"] for j in chunk])
-                pub_path.write_text(json.dumps(published), encoding="utf-8")
+                safety.save_json(pub_path, published)
                 sleep(PAUSE)
         stats["firms_published"] += 1
         stats["jobs_sent"] += len(new)
@@ -638,11 +638,11 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
             stats["firms_new"] += 1
         sleep(PAUSE / 2)
     if companies and not preview:
-        comp_path.write_text(json.dumps(sorted(comp_done)), encoding="utf-8")
+        safety.save_json(comp_path, sorted(comp_done))
     if firm_rows is not None and not preview and not sw["delete"]:
         stats["jobs_closed"] = _close_vanished(published, jobs_by_cif, firm_rows, blocked, rejected, history, liveness,
                                                remove_job, alert, check_live, sleep, only=in_canary)
-        pub_path.write_text(json.dumps(published), encoding="utf-8")
+        safety.save_json(pub_path, published)
     if not preview:
         for cif, jobs_now in jobs_by_cif.items():
             if firm_rows is None or safety.healthy_firm_row(firm_rows.get(cif)):

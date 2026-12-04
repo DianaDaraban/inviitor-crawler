@@ -238,3 +238,20 @@ def test_two_previews_in_a_row_give_the_same_numbers(tmp_path):
     b = _run(st, preview=True)
     for k in ("firms_seen", "firms_published", "jobs_sent", "jobs_purged", "quarantined"):
         assert a[k] == b[k]
+
+
+def test_ledger_is_written_atomically_and_always_parses(tmp_path, monkeypatch):
+    st = _state(tmp_path, [_raw(i, cif=str(9000000 + i)) for i in range(12)])
+    seen = []
+    real = safety.save_json
+
+    def spy(path, data):
+        real(path, data)
+        assert not path.with_suffix(path.suffix + ".tmp").exists()   # the temp file is renamed, never left behind
+        seen.append(path.name)
+
+    monkeypatch.setattr(go_live.safety, "save_json", spy)
+    _run(st)
+    assert "publish_state.json" in seen
+    assert json.loads((st / "publish_state.json").read_text(encoding="utf-8"))
+    assert not list(st.glob("*.tmp"))

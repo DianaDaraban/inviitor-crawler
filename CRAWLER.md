@@ -1,4 +1,4 @@
-﻿# inviitor-crawler
+# inviitor-crawler
 
 Scraper Python **multi-companie** pentru inviitor, derivat din Brewtality 3:16 (`scraper-py/`).
 Stare: **doar local**, nepublicat. Nu exista repo GitHub, nu s-a facut push.
@@ -227,3 +227,21 @@ Ce se intampla (`.github/workflows/exclusion.yml`, `tools/apply_exclusion.py`):
 - la urmatoarea rulare de publicare (`go_live`), joburile excluse se sterg din peViitor (arhivate in `deleted_jobs.jsonl`, deci
   `python -m scraper.restore` le poate readuce) si nu se mai trimit niciodata. Nu conteaza plafonul de 10% al epurarii (e o decizie
   explicita); conteaza `CRAWLER_PAUSE_DELETE`. Documentul firmei din peViitor ramane (API-ul nu are stergere de firma), dar fara joburi.
+
+## Punerea in productie si incheierea (2026-12-04)
+
+Starea: codul e gata si testat (suita completa verde, inclusiv `tests/test_stress.py`: date corupte, 2500 de randuri aleatorii, 400 de firme x 6 joburi pe mai multe rulari, API care da 500, upload/delete care pica, toate comutatoarele, scriere atomica a ledgerului). Rularea in sandbox (`CRAWLER_SANDBOX=true`) nu face nicio scriere pe peViitor. **Workflow-ul `inviitor-crawler run` de pe org e inca oprit** si nimic nu s-a scris pe productie din aceasta versiune.
+
+Ordinea, fiecare pas dupa o verificare a celui dinainte:
+
+1. **Preview pe org** (nu scrie nimic): `inviitor-crawler run` > Run workflow cu `canary: 20`, dupa ce ai pus variabila de repo `CRAWLER_SANDBOX=true` (publisherul trece fortat pe `--preview`, orice cerere de scriere spre peViitor e refuzata). In `publish_log.jsonl` (ramura `publish-state`) se citesc `preview-purge` si `preview-*`.
+2. **Canary real** (~5% din firme): stergi variabila `CRAWLER_SANDBOX`, rulezi cu `canary: 20` si `max_upserts: 100`. Verifici in peViitor cateva joburi publicate si cateva sterse; abia apoi mai departe.
+3. **Toate firmele**: rulezi fara `canary`. Firmele noi intra cate 25 pe rulare (`MAX_NEW_FIRMS_PER_RUN`), deci intrarea e treptata. Epurarea sare automat daca ar sterge peste 10% din ce e publicat si peste 50 de joburi (`purge_aborted` in alerte).
+4. **Cron-ul**: se reactiveaza workflow-ul abia dupa pasul 3.
+
+Retragere, in orice moment:
+- `CRAWLER_PAUSE_PUBLISH=true`: nu scrie nimic. `CRAWLER_PAUSE_DELETE=true`: nu sterge nimic.
+- Tot ce a sters o rulare e in `deleted_jobs.jsonl` cu payload: `python -m scraper.restore --ledger <folder> --run-id <id> [--reason REJECTED] [--dry-run]`.
+- O firma sau un job se scot definitiv cu un issue `[scoate-firma] CIF` / `[scoate-job] URL`.
+
+Ce nu se poate verifica din afara productiei: issue-urile QA #7-#18 (ale23yfm) se inchid dupa pasul 2, cand datele live sunt curate, nu inainte.
