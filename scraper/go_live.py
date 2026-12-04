@@ -136,7 +136,7 @@ def clean_job_why(raw: dict) -> tuple[dict | None, str]:
              "workmode": wm, "salary": salary,
              "expirationdate": raw.get("expirationdate")},
             raw["cif"], raw["company"])
-    except (KeyError, TypeError, ValueError):
+    except Exception:  # a row of any shape (a float company, a list url...) is one refused row, never a crashed publish run
         return None, "MALFORMED"
     job["location"] = locs
     ok, _ = validate_job(job)
