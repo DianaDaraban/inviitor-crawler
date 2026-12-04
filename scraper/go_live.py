@@ -138,7 +138,7 @@ def clean_job_why(raw: dict) -> tuple[dict | None, str]:
             {"url": str(raw["url"]).strip(), "title": cleaned.title, "location": locs,
              "workmode": wm, "salary": salary,
              "expirationdate": raw.get("expirationdate")},
-            raw["cif"], raw["company"])
+            raw["cif"], cleaning.unescape(raw["company"]))
     except Exception:  # a row of any shape (a float company, a list url...) is one refused row, never a crashed publish run
         return None, "MALFORMED"
     job["location"] = locs
@@ -371,7 +371,7 @@ def load_websites(state: Path) -> dict[str, str]:
 
 def make_company_doc(cif: str, rec: dict, website: str, jobs_count: int) -> dict:
     """11-field company document from an ANAF record (``scraperFile`` as set by company_doc)."""
-    anaf = {"cui": cif, "name": rec.get("name", ""), "address": rec.get("address", ""), "inactive": rec.get("inactive", False)}
+    anaf = {"cui": cif, "name": cleaning.unescape(rec.get("name", "")), "address": rec.get("address", ""), "inactive": rec.get("inactive", False)}
     return build_company_doc(anaf, website=website, jobs_count=jobs_count)
 
 

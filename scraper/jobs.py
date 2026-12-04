@@ -503,7 +503,7 @@ def confirm_ad(company: str, ad_url: str, ad_html: str) -> dict | None:
     if len(title) > 120 or _ascii(title) in _GENERIC_TITLES or "|" in title or title.rstrip().endswith(".") or re.search(r"\.\s*(ro|com|eu|net|org)\b|www\.", title, re.I):
         return None  # empty, generic or a site banner ("EDU . REGINAMARIA . RO"), not an ad title
     text = _ascii(html_to_text(re.sub(r"<(script|style)\b.*?</\1>", " ", ad_html or "", flags=re.S | re.I)))
-    if cleaning.non_job_page(ad_html, text) or cleaning.foreign_page(text):
+    if cleaning.non_job_page(ad_html, text) or cleaning.foreign_page(text) or cleaning.placeholder_page(text):
         return None  # shop / blog / real-estate page (generic words like "aplica" appear there too), or a job abroad
     words = sum(1 for w in _AD_WORDS if w in text)
     strong = sum(1 for w in _STRONG_WORDS if w in text)

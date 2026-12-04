@@ -226,6 +226,10 @@ _CATEGORY_PAGE = re.compile(
 _CLOSED_TAG = re.compile(r"(?:^|[\s\-|,(])closed\s*$")      # "... Senior Closed": the site keeps expired ads listed
 _SITE_PROMO = re.compile(r"\bin\s+cifre\b|^date\s+si\s+cifre\b|^job\s+opportunities$|^oportunitati(?:\s+de\s+cariera)?$|^cariere$|^careers?$|"
                          r"lasa-?\s?ti\s+amprenta")
+# "Oamenii Bureau Veritas", "posturile disponibile", "Despre noi": the heading of a company / careers section, not one vacancy
+_SECTION_HEADING = re.compile(
+    r"^oamenii\b|^(?:posturile|pozitiile|locurile(?:\s+de\s+munca)?|oportunitatile)\s+(?:disponibile|vacante|deschise|libere|active|actuale)\W*$|"
+    r"^(?:alatura-?te|join)\s+(?:noua|echipei|us|our\s+team)\W*$|^despre\s+(?:noi|companie|echipa|firma)\W*$")
 _PROMO_VERB = re.compile(r"^(?:descopera|discover|cunoaste|intalneste|afla\s+mai\s+mult)\b")
 
 
@@ -258,6 +262,8 @@ def non_job_title(title: str) -> str | None:
         return "category / listing page of a site, not one vacancy"
     if _CLOSED_TAG.search(f):
         return "listing marked Closed (expired vacancy)"
+    if _SECTION_HEADING.search(f):
+        return "company / careers section heading, not one vacancy"
     if _SITE_PROMO.search(f) or (_PROMO_VERB.search(f) and (not has_job_word or len(f.split()) <= 3)):
         return "site promo / generic heading, not one vacancy"
     if re.match(r"^(?:oferta?\s+(?:de\s+)?(?:locuri\s+de\s+)?munca|aplicare\s+directa|voucher\b|card\s+cadou)", f) or re.search(r"\bvoucher\b", f) and not has_job_word:
@@ -371,6 +377,16 @@ _ESTATE = (r"\bcamere\b", r"\bsuprafata\b", r"\bmp\b", r"\betaj\b", r"\bdezvolta
            r"\bapartament", r"\bgarsonier")
 _BLOG = ("comentarii", "lasa un comentariu", "publicat de", "scris de", "citeste si", "articole similare", "postari recente",
          "distribuie articolul", "share this post", "leave a reply", "tags:", "etichete:", "categorie:")
+
+
+_PLACEHOLDER_PAGE = re.compile(r"this is placeholder text\.? to change this content|lorem ipsum dolor sit amet|"
+                               r"double-click on the element and click change content")
+
+
+def placeholder_page(text_folded: str) -> str | None:
+    """Reason when the ad page still carries the website builder's dummy text (Wix / WordPress demo copy), else None."""
+    m = _PLACEHOLDER_PAGE.search(text_folded or "")
+    return f"placeholder text on the page: {m.group(0)[:40]}" if m else None
 
 
 def non_job_page(page_html: str, text_folded: str | None = None) -> str | None:
