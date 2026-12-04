@@ -30,6 +30,10 @@ HISTORY_KEEP = 3
 SPIKE_FACTOR, SPIKE_MIN = 5, 20
 ZERO_MEDIAN_MIN = 3
 CLOSED_STATUSES = (404, 410)
+ANOFM_HOST = "mediere.anofm.ro"
+MAX_ANOFM_PRECHECKS = 120             # dead-link checks of NEW ANOFM ads per run (an ad whose page is gone is not sent)
+MAX_ANOFM_RECHECKS = 120              # re-checks of already published ANOFM ads per run (404/410 seen twice, 24 h apart: closed)
+ANOFM_MASS_404_SHARE = 0.6            # more than this share of 20+ checks dead in one run: ANOFM itself is broken, decide nothing
 ATS_METHODS = {"greenhouse", "lever", "lever_eu", "workable", "recruitee", "smartrecruiters", "personio", "workday", "ashby"}
 UNHEALTHY_FLAGS = {"truncated", "engine_error", "suspect_zero", "checks_capped", "hard_timeout", "recipe_drift", "cold_skip"}
 

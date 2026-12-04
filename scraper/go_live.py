@@ -576,6 +576,7 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
         if todo and not preview:
             safety.save_json(pub_path, published)
 
+    pre = {"checked": 0, "dead": 0, "off": False, "ok": set()}      # dead-link checks of new ANOFM ads in this run
     for cif, jobs in sorted(jobs_by_cif.items()):
         if max_firms is not None and stats["firms_published"] >= max_firms:
             break
@@ -627,6 +628,32 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
             alert("suspect_spike", cif=cif, company=jobs[0]["company"], jobs=len(jobs), history=history.get(cif, []))
         new = [j for j in jobs if (j["url"] not in existing or (refresh and j["url"] in mine_urls))
                and not (anomaly == "suspect_spike" and j["url"] not in mine_urls)]
+        if check_live is not None and not preview and any(_is_anofm(j["url"]) and j["url"] not in existing for j in new):
+            # "ANOFM ads are current by definition" is not true: ~1 in 5 of the pages was already gone (404) when it was published
+            kept = []
+            for j in new:
+                u = j["url"]
+                if not _is_anofm(u) or u in existing:          # only what peViitor does not hold yet is (re)sent: check it first
+                    kept.append(j)
+                    continue
+                if pre["off"] or pre["checked"] >= safety.MAX_ANOFM_PRECHECKS:
+                    stats["anofm_deferred"] = stats.get("anofm_deferred", 0) + 1       # checked (and sent) in a later run
+                    continue
+                pre["checked"] += 1
+                status = check_live(u)
+                sleep(0.2)
+                if status in safety.CLOSED_STATUSES:
+                    pre["dead"] += 1
+                    if pre["checked"] >= 20 and pre["dead"] / pre["checked"] > safety.ANOFM_MASS_404_SHARE:
+                        pre["off"] = True
+                        alert("anofm_mass_404", cif="*", checked=pre["checked"], dead=pre["dead"])
+                    stats["anofm_dead_skipped"] = stats.get("anofm_dead_skipped", 0) + 1
+                    pre["ok"].add(u)                                                  # answered once in this run: not asked again below
+                    note(cif=cif, action="skip-dead-link", url=u, status=status)
+                    continue
+                pre["ok"].add(u)
+                kept.append(j)
+            new = kept
         if not new:
             continue
         if len(new) > caps["firm_batch"] and not refresh:  # one firm never floods: the rest follows in later runs, a human can look in between
@@ -662,6 +689,11 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
         stats["jobs_closed"] = _close_vanished(published, jobs_by_cif, firm_rows, blocked, rejected, history, liveness,
                                                remove_job, alert, check_live, sleep, only=in_canary)
         safety.save_json(pub_path, published)
+    if check_live is not None and not preview and not sw["delete"]:
+        closed_anofm = _recheck_anofm(published, blocked, liveness, remove_job, alert, check_live, sleep, only=in_canary, seed=run_id, skip=pre["ok"])  # "ok" = already asked in this run
+        if closed_anofm:
+            stats["jobs_closed"] = stats.get("jobs_closed", 0) + closed_anofm
+            safety.save_json(pub_path, published)
     if not preview:
         for cif, jobs_now in jobs_by_cif.items():
             if firm_rows is None or safety.healthy_firm_row(firm_rows.get(cif)):
@@ -673,6 +705,53 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
     save_ledgers()
     note(action="summary", **stats)
     return stats
+
+
+def _is_anofm(url: str) -> bool:
+    return urlparse(str(url or "")).netloc.lower() == safety.ANOFM_HOST
+
+
+def _recheck_anofm(published, blocked, liveness, remove_job, alert, check_live, sleep, now=None, only=None, seed="", skip=()) -> int:
+    """ANOFM ads that are still in the scrape can be dead too (the ad page answers 404 / 410 while the list still names it).
+    A run re-checks at most MAX_ANOFM_RECHECKS published ads: the ones with a first strike that is 24 h old come first, then a
+    shuffled slice of the rest (a different one every run). A dead link must be seen twice, 24 h apart, before the job is closed.
+    If most of the checks of one run are dead, ANOFM itself is probably down: nothing is decided and an alert is raised."""
+    import hashlib
+    now = now or datetime.now(timezone.utc)
+    due, rest = [], []
+    for cif, urls in sorted(published.items()):
+        if cif in blocked or (only and not only(cif)):
+            continue
+        for u in urls:
+            if not _is_anofm(u) or u in skip:       # skip: just checked by the pre-upload check of this run
+                continue
+            entry = liveness.get(u)
+            if entry is None:
+                rest.append((cif, u))
+            elif now - datetime.fromisoformat(entry["first"]) >= safety.LIVENESS_GAP:
+                due.append((cif, u))
+    rest.sort(key=lambda cu: hashlib.sha1((seed + cu[1]).encode()).hexdigest())
+    verdicts = []
+    for cif, u in (due + rest)[:safety.MAX_ANOFM_RECHECKS]:
+        verdicts.append((cif, u, check_live(u)))
+        sleep(0.2)
+    dead = sum(1 for _, _, s in verdicts if s in safety.CLOSED_STATUSES)
+    if len(verdicts) >= 20 and dead / len(verdicts) > safety.ANOFM_MASS_404_SHARE:
+        alert("anofm_mass_404", cif="*", checked=len(verdicts), dead=dead)
+        return 0
+    closed = 0
+    for cif, u, status in verdicts:
+        entry, drop = safety.liveness_verdict(liveness.get(u), status, now)
+        if entry is None:
+            liveness.pop(u, None)
+        else:
+            liveness[u] = entry
+        if drop:
+            remove_job(cif, u, "DEAD_LINK_ANOFM")
+            published[cif] = [x for x in published[cif] if x != u]
+            liveness.pop(u, None)
+            closed += 1
+    return closed
 
 
 def _close_vanished(published, jobs_by_cif, firm_rows, blocked, rejected, history, liveness, remove_job, alert, check_live,
