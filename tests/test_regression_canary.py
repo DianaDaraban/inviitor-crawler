@@ -121,3 +121,12 @@ def test_every_workflow_dispatched_by_another_exists_and_can_be_dispatched():
             p = wf / target
             assert p.exists(), f"{f.name} dispatches {target}, which does not exist"
             assert "workflow_dispatch" in p.read_text(encoding="utf-8"), f"{target} has no workflow_dispatch trigger"
+
+def test_next_slice_does_not_depend_on_reading_a_variable_with_the_workflow_token():
+    """`gh variable get` with the workflow token returns nothing, so the old check never paused anything: the pause lives in the gate."""
+    text = (ROOT / ".github" / "workflows" / "crawler-run.yml").read_text(encoding="utf-8")
+    assert "gh variable get" not in text
+    assert 'vars.CRAWLER_PAUSE }}" = "true"' in text            # the gate at the start of every run
+    nxt = text.split("- name: Next slice")[1].split("- name: Fail the job")[0]
+    assert "steps.gate.outputs.go == 'true'" in nxt              # a paused run never chains
+    assert "inputs.canary == ''" in nxt                          # a canary never chains
