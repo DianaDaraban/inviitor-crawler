@@ -1,0 +1,57 @@
+name: Fleet audit (individual scrapers, read-only)
+
+# Weekly look at what every *-scraper repo of the org has live on peViitor, judged by inviitor-crawler's own rules
+# (tools/fleet_audit.py). It writes NOTHING to peViitor and nothing to the scraper repos; when a scraper floods, spikes or
+# is mostly junk it opens (or comments on) ONE issue here.
+
+on:
+  schedule:
+    - cron: '41 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: fleet-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Previous audit (for the spike rule)
+        uses: actions/cache@v4
+        with:
+          path: previous_audit.json
+          key: fleet-audit-${{ github.run_id }}
+          restore-keys: fleet-audit-
+      - name: Audit
+        id: audit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          python tools/fleet_audit.py --out fleet_audit.json ${{ hashFiles('previous_audit.json') != '' && '--previous previous_audit.json' || '' }} | tee audit_summary.json
+          code=${PIPESTATUS[0]}
+          cp fleet_audit.json previous_audit.json
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          [ "$code" = "0" ] || [ "$code" = "2" ]
+      - name: One issue when something is wrong
+        if: steps.audit.outputs.code == '2'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="Fleet audit: scraperele individuale au probleme"
+          body="Rezultatul auditului (read-only), rulare ${{ github.run_id }}:
+
+          \`\`\`json
+          $(cat audit_summary.json)
+          \`\`\`"
+          n=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$n" ]; then gh issue comment "$n" --body "$body"; else gh issue create --title "$title" --body "$body"; fi
