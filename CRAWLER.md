@@ -245,3 +245,18 @@ Retragere, in orice moment:
 - O firma sau un job se scot definitiv cu un issue `[scoate-firma] CIF` / `[scoate-job] URL`.
 
 Ce nu se poate verifica din afara productiei: issue-urile QA #7-#18 (ale23yfm) se inchid dupa pasul 2, cand datele live sunt curate, nu inainte.
+
+## Audit pe 2 x 200 de joburi (2026-12-04): cat junk ajunge in peViitor
+
+Metoda: din ce trece de filtre (1679 de joburi, 511 de firme) am tras 200 la intamplare si le-am judecat unul cate unul; dupa reparatii am tras alte 200 cu alt seed (esantion nou, netinut in calcul la reglaj).
+
+| | junk clar | suspect (in plus) |
+|---|---|---|
+| esantionul 1, inainte de reparatii | 11 / 200 = 5,5% | 10 |
+| esantionul 2, dupa reparatii (nou) | 4 / 200 = 2,0% | 7 (toate din 3 firme care plaseaza in strainatate) |
+
+Scurgeri gasite si inchise: anunturi in strainatate cu destinatia in paranteza ("Zidar (Olanda) (m / f / nb)", 30 de joburi Silverhand), eticheta germana (m/w/d), anunturi "Closed" (Edurom), titluri de pagina de prezentare ("Descopera Medicover", "Date si cifre", "Job Opportunities"), firme care plaseaza oameni afara (regula MOSTLY_FOREIGN_FIRM: >= 8 randuri, >= 50% strainatate; raman anunturile cu `/romania/` in URL). Total pe setul curent: de la 1679 la 1616 joburi.
+
+Ramase: Covebo, Eurolife Consulting si Intermann Work plaseaza oameni in Olanda / Europa / Franta (verificat pe site-urile lor), dar nimic din titlu sau URL nu o arata pe fiecare rand; se scot cu `[scoate-firma] <CIF>`. Mai ramas: titluri de articole cu nume de persoana ("... - Medicover Heartbeat"), titluri-sectiune ("Raftul cu experiente", "Figura profesional").
+
+Plafon nou: o firma trimite cel mult 100 de joburi noi pe rulare (`MAX_JOBS_PER_FIRM_PER_RUN`, alerta `firm_batch_capped`), restul vine la rulările urmatoare. Inainte, o firma noua cu 400 de joburi plauzibile le trimitea pe toate intr-o rulare.
