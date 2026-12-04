@@ -61,7 +61,3 @@ jobs:
         run: |
           gh issue comment "$ISSUE_NUMBER" --body-file result.txt
           gh issue close "$ISSUE_NUMBER" --reason completed
-
-      - name: Rebuild the site
-        if: steps.apply.outputs.code == '0'
-        run: gh workflow run site.yml

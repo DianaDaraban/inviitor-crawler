@@ -110,3 +110,14 @@ def test_every_python_entry_point_of_a_light_workflow_imports_without_requests(w
         r = _run(NO_REQUESTS % str(ROOT) + "import runpy, sys; sys.argv=[%r, '--help']; runpy.run_path(%r, run_name='__main__')"
                  % (tool, str(ROOT / tool)))
         assert "ModuleNotFoundError" not in r.stderr, f"{workflow.name}: {tool}: {r.stderr[-300:]}"
+
+
+def test_every_workflow_dispatched_by_another_exists_and_can_be_dispatched():
+    """exclusion.yml called `gh workflow run site.yml` after site.yml was removed: the three issues ended red."""
+    import re
+    wf = ROOT / ".github" / "workflows"
+    for f in sorted(wf.glob("*.yml")):
+        for target in re.findall(r"gh workflow run ([\w.-]+\.yml)", f.read_text(encoding="utf-8")):
+            p = wf / target
+            assert p.exists(), f"{f.name} dispatches {target}, which does not exist"
+            assert "workflow_dispatch" in p.read_text(encoding="utf-8"), f"{target} has no workflow_dispatch trigger"

@@ -53,7 +53,7 @@ def handle(ledger: Path, title: str, body: str, by: str, assoc: str, issue: int 
     except ValueError as exc:
         return 3, f"Cerere invalida: {exc}. Nu s-a schimbat nimic."
     exclusions.save(path, data)
-    when = ("Joburile se sterg din peViitor la urmatoarea rulare de publicare (cel mult o ora); pagina se reconstruieste acum."
+    when = ("Joburile se sterg din peViitor la urmatoarea rulare de publicare (cel mult o ora)."
             if op == "exclude" else "Firma/jobul poate fi publicat din nou la urmatoarea rulare; joburile sterse se pot restaura cu `python -m scraper.restore`.")
     return 0, f"{msg}. {when}"
 
