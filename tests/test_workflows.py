@@ -35,3 +35,10 @@ def test_publish_step_never_fails_the_slice_silently():
     doc = yaml.safe_load((WF / "crawler-run.yml").read_text(encoding="utf-8"))
     steps = [s for job in doc["jobs"].values() for s in job["steps"]]
     assert any("publish" in str(s.get("if", "")) and "failure" in str(s.get("if", "")) for s in steps), "a failed publish must turn the run red"
+
+
+def test_a_canary_run_never_chains_the_next_slice():
+    """The next slice is dispatched without the canary input: a canary run that chained would publish on every firm."""
+    doc = yaml.safe_load((WF / "crawler-run.yml").read_text(encoding="utf-8"))
+    steps = [s for j in doc["jobs"].values() for s in j["steps"] if s.get("name") == "Next slice"]
+    assert steps and "inputs.canary == ''" in steps[0]["if"]

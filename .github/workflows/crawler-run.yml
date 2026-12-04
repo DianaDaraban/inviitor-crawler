@@ -12,8 +12,9 @@ name: inviitor-crawler run (resumable)
 # The finished pass is kept in `prev/` on the run-state branch (the last one only).
 
 on:
-  schedule:
-    - cron: '23 * * * *'   # orar: porneste trecerea noua imediat ce cea veche s-a terminat si reia lantul daca s-a rupt
+  # schedule: scos cat dureaza punerea in productie treptata (preview > canary > toate firmele), vezi CRAWLER.md. Se pune la loc la pasul 4:
+  #   schedule:
+  #     - cron: '23 * * * *'   # orar: porneste trecerea noua imediat ce cea veche s-a terminat si reia lantul daca s-a rupt
   workflow_dispatch:
     inputs:
       minutes:
@@ -156,7 +157,7 @@ jobs:
           git push -q --force origin snapshot:run-state
 
       - name: Next slice
-        if: always() && steps.gate.outputs.go == 'true' && steps.cycle.outputs.skip != 'true' && steps.work.outputs.finished == 'false' && steps.work.outputs.failed == 'false'
+        if: always() && steps.gate.outputs.go == 'true' && steps.cycle.outputs.skip != 'true' && steps.work.outputs.finished == 'false' && steps.work.outputs.failed == 'false' && inputs.canary == ''   # a canary run never chains: the next slice would not carry the canary
         run: |
           if [ "$(gh variable get CRAWLER_PAUSE 2>/dev/null)" = "true" ]; then echo "paused"; exit 0; fi
           gh workflow run crawler-run.yml --ref "${{ github.ref_name }}" -f minutes=330
