@@ -223,6 +223,12 @@ _CATEGORY_PAGE = re.compile(
     r"|\blocuri\s+de\s+munca\s+(?:disponibile|vacante|actuale)\s*$")
 
 
+_CLOSED_TAG = re.compile(r"(?:^|[\s\-|,(])closed\s*$")      # "... Senior Closed": the site keeps expired ads listed
+_SITE_PROMO = re.compile(r"\bin\s+cifre\b|^date\s+si\s+cifre\b|^job\s+opportunities$|^oportunitati(?:\s+de\s+cariera)?$|^cariere$|^careers?$|"
+                         r"lasa-?\s?ti\s+amprenta")
+_PROMO_VERB = re.compile(r"^(?:descopera|discover|cunoaste|intalneste|afla\s+mai\s+mult)\b")
+
+
 def non_job_title(title: str) -> str | None:
     """Reason when this text cannot be the title of a job ad (date, price, header, button, offer, article), else None."""
     t = (title or "").strip()
@@ -250,6 +256,10 @@ def non_job_title(title: str) -> str | None:
         return "article title"
     if _CATEGORY_PAGE.search(f):
         return "category / listing page of a site, not one vacancy"
+    if _CLOSED_TAG.search(f):
+        return "listing marked Closed (expired vacancy)"
+    if _SITE_PROMO.search(f) or (_PROMO_VERB.search(f) and (not has_job_word or len(f.split()) <= 3)):
+        return "site promo / generic heading, not one vacancy"
     if re.match(r"^(?:oferta?\s+(?:de\s+)?(?:locuri\s+de\s+)?munca|aplicare\s+directa|voucher\b|card\s+cadou)", f) or re.search(r"\bvoucher\b", f) and not has_job_word:
         return "page heading / gift voucher"
     if len(t) > 90 and not has_job_word:
@@ -286,6 +296,10 @@ _ABROAD = re.compile(
     rf"\b(?:{_US_STATES})\b.*\b(?:joburi|jobs|work|lodge|resort|park|summer|travel)\b|\b(?:joburi|jobs|work)\b.*\b(?:{_US_STATES})\b|"
     r"\bwork\s+(?:and|&)\s+travel\b|\bj-?1\b|\bau\s+pair\b|\bsezonier\w*\s+(?:in|la)\s+(?:strainatate|strainatatea)\b|\bstrainatate\b|\bin\s+afara\s+tarii\b")
 _ROMANIA_WORDS = re.compile(r"\bromania\b")
+# placement agencies write the destination in brackets or between dashes ("Zidar (Olanda) (m / f / nb)", "Ajutor bucatarie - Olanda- McDonalds")
+_ABROAD_MARKED = re.compile(rf"\(\s*(?:{_COUNTRIES})\s*\)|[-–—]\s*(?:{_COUNTRIES})\s*[-–—]")
+# "(m/w/d)", "(w/m/d)": the German gender tag; Romanian and English ads write (m/f) or (m/f/d)
+_GERMAN_AD = re.compile(r"\(\s*(?:m\s*/\s*w|w\s*/\s*m)\s*/\s*[dx]\s*\)|\(\s*m\s*/\s*w\s*\)")
 
 
 def foreign_reason(title: str, locations: list[str] | None = None) -> str | None:
@@ -293,6 +307,10 @@ def foreign_reason(title: str, locations: list[str] | None = None) -> str | None
     f = fold(title)
     if _ABROAD.search(f):
         return "job abroad (country/city in title)"
+    if _ABROAD_MARKED.search(f):
+        return "job abroad (country in brackets / dashes in the title)"
+    if _GERMAN_AD.search(f):
+        return "German-language ad (m/w/d)"
     for loc in locations or []:
         lf = fold(loc)
         if not lf or lf == "romania":

@@ -102,6 +102,9 @@ def is_junk(title: str, url: str) -> bool:
 
 MOSTLY_NONJOB_CODES = {"NONJOB_TITLE", "NONJOB_URL", "DECORATED_OFFER"}   # hard "this page is not a vacancy" verdicts
 MOSTLY_NONJOB_MIN_ROWS = 8      # judge a site only with enough pages ...
+MOSTLY_FOREIGN_CODES = {"FOREIGN_URL", "FOREIGN_TITLE"}   # a firm that places people abroad: what looks Romanian in its list is not to be trusted
+MOSTLY_FOREIGN_MIN_ROWS = 8
+MOSTLY_FOREIGN_SHARE = 0.5      # measured: Silverhand 97%, Recruiter Family 87%, Meisterjob 52%; ordinary firms with a mixed list stay under 35%
 MOSTLY_NONJOB_SHARE = 0.65      # ... and when at least this share of them was refused as not-a-job (measured: only SFATUL PARINTILOR on 558 firms)
 
 
@@ -196,6 +199,7 @@ def load_jobs(path: Path, rejected: set[tuple[str, str]] | None = None, reasons:
     dropped = 0
     seen_rows: dict[str, int] = {}      # per firm: rows read / rows the hard filters call "not a job" (see MOSTLY_NONJOB)
     hard_nonjob: dict[str, int] = {}
+    foreign_rows: dict[str, int] = {}
     for line in path.read_text(encoding="utf-8").splitlines():
         try:
             raw = json.loads(line)
@@ -206,6 +210,7 @@ def load_jobs(path: Path, rejected: set[tuple[str, str]] | None = None, reasons:
             fc = str(raw.get("cif", "")).strip().zfill(8)
             seen_rows[fc] = seen_rows.get(fc, 0) + 1
             hard_nonjob[fc] = hard_nonjob.get(fc, 0) + (1 if why in MOSTLY_NONJOB_CODES else 0)
+            foreign_rows[fc] = foreign_rows.get(fc, 0) + (1 if why in MOSTLY_FOREIGN_CODES else 0)
         if job is None:
             dropped += 1
             if isinstance(raw, dict):
@@ -228,6 +233,16 @@ def load_jobs(path: Path, rejected: set[tuple[str, str]] | None = None, reasons:
                     rejected.add((fc, u))
                 if reasons is not None:
                     reasons[(fc, u)] = "MOSTLY_NONJOB_FIRM"
+                del d[u]
+        elif seen_rows.get(fc, 0) >= MOSTLY_FOREIGN_MIN_ROWS and foreign_rows.get(fc, 0) / seen_rows[fc] >= MOSTLY_FOREIGN_SHARE:
+            for u, j in list(d.items()):
+                if "/romania/" in urlparse(u).path.lower() + "/":   # the site itself files the ad under Romania: kept
+                    continue
+                dropped += 1
+                if rejected is not None:
+                    rejected.add((fc, u))
+                if reasons is not None:
+                    reasons[(fc, u)] = "MOSTLY_FOREIGN_FIRM"
                 del d[u]
     by_cif = {c: d for c, d in by_cif.items() if d}
     owners = _owners(by_cif)
@@ -443,7 +458,8 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
     comp_done: set[str] = set(_load(comp_path, []))
     sw = safety.switches(env)
     run_id = run_id or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    caps = {"upserts": safety.MAX_UPSERTS_PER_RUN, "new_firms": safety.MAX_NEW_FIRMS_PER_RUN, **(caps or {})}
+    caps = {"upserts": safety.MAX_UPSERTS_PER_RUN, "new_firms": safety.MAX_NEW_FIRMS_PER_RUN,
+            "firm_batch": safety.MAX_JOBS_PER_FIRM_PER_RUN, **(caps or {})}
     history = safety.load_json(led / "firm_history.json", {})
     payloads = safety.load_json(led / "payloads.json", {})
     liveness = safety.load_json(led / "liveness.json", {})
@@ -613,6 +629,9 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
                and not (anomaly == "suspect_spike" and j["url"] not in mine_urls)]
         if not new:
             continue
+        if len(new) > caps["firm_batch"] and not refresh:  # one firm never floods: the rest follows in later runs, a human can look in between
+            alert("firm_batch_capped", cif=cif, company=jobs[0]["company"], jobs=len(new), cap=caps["firm_batch"])
+            new = new[:caps["firm_batch"]]
         if not preview and not mine_urls and stats["firms_new"] >= caps["new_firms"]:
             alert("cap_new_firms", cap=caps["new_firms"])
             continue

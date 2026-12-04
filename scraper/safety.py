@@ -22,6 +22,7 @@ from pathlib import Path
 FILTER_VERSION = "2026-12-03.2"
 MAX_UPSERTS_PER_RUN = 600
 MAX_NEW_FIRMS_PER_RUN = 25
+MAX_JOBS_PER_FIRM_PER_RUN = 100       # one firm sends at most this many new jobs per run; the rest follows in later runs
 MAX_UNCERTAIN_DELETE_SHARE = 0.5      # per firm, for deletions that rest on absence / a dead link
 MAX_LIVENESS_CHECKS = 150             # dead-link checks per run
 LIVENESS_GAP = timedelta(hours=24)
