@@ -50,14 +50,14 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Pause switch
         id: gate
         run: |
           if [ "${{ vars.CRAWLER_PAUSE }}" = "true" ]; then echo "go=false" >> "$GITHUB_OUTPUT"; echo "Paused by CRAWLER_PAUSE"; else echo "go=true" >> "$GITHUB_OUTPUT"; fi
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         if: steps.gate.outputs.go == 'true'
         with:
           python-version: '3.12'
@@ -74,7 +74,7 @@ jobs:
 
       - name: Page cache (conditional GET between runs)
         if: steps.gate.outputs.go == 'true'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: state_repo/cache
           key: crawler-net-${{ github.run_id }}
