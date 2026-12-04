@@ -6,3 +6,7 @@ optional adaptive layer via Scrapling.
 """
 
 __version__ = "0.1.0"
+
+from . import sandbox as _sandbox  # noqa: E402
+
+_sandbox.install()   # CRAWLER_SANDBOX=true: no write to *.peviitor.ro goes out through requests or urllib

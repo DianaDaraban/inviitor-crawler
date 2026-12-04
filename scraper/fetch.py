@@ -20,6 +20,7 @@ import time
 import requests
 
 from .config import USER_AGENT, scraper
+from .sandbox import SandboxError, check as _guard, enabled as sandbox  # noqa: F401  (CRAWLER_SANDBOX: no writes to peViitor)
 
 log = logging.getLogger("scraper.fetch")
 
@@ -46,20 +47,6 @@ def backoff_delay(attempt: int, retry_after: str | None = None) -> float:
             pass
     ceiling = min(MAX_DELAY, BASE_DELAY * (2 ** attempt))
     return random.uniform(0, ceiling)
-
-
-class SandboxError(RuntimeError):
-    """A write to peViitor was attempted while CRAWLER_SANDBOX is on."""
-
-
-def sandbox() -> bool:
-    """CRAWLER_SANDBOX=true: this copy may READ peViitor but never write to it."""
-    return (os.environ.get("CRAWLER_SANDBOX") or "").strip().lower() in ("1", "true", "yes")
-
-
-def _guard(method: str, url: str) -> None:
-    if sandbox() and method.upper() not in ("GET", "HEAD", "OPTIONS") and "peviitor.ro" in url.lower():
-        raise SandboxError(f"sandbox: refusing {method.upper()} {url}")
 
 
 def request(method: str, url: str, *, label: str = "request", session: requests.Session | None = None,

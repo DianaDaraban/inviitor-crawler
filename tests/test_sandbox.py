@@ -32,3 +32,39 @@ def test_sandbox_forces_preview(monkeypatch, tmp_path):
     monkeypatch.setattr(go_live, "run", lambda *a, **k: seen.update(k) or {})
     go_live.main(["--state", str(tmp_path), "--no-liveness"])
     assert seen["preview"] is True
+
+
+def test_guard_covers_requests_and_urllib_directly(monkeypatch):
+    """The old publish.py uses urllib and some code calls requests.post: both are refused at the lowest level, not only through fetch."""
+    import urllib.request
+
+    import requests
+
+    from scraper import sandbox
+
+    monkeypatch.setenv("CRAWLER_SANDBOX", "true")
+    with pytest.raises(sandbox.SandboxError):
+        requests.post("https://api.peviitor.ro/v1/scraper/jobs/upload/", data="[]")
+    with pytest.raises(sandbox.SandboxError):
+        requests.delete("https://api.peviitor.ro/v1/cleanjobs/")
+    with pytest.raises(sandbox.SandboxError):
+        urllib.request.urlopen(urllib.request.Request("https://solr.peviitor.ro/solr/jobs/update", data=b"{}", method="POST"))
+    with pytest.raises(sandbox.SandboxError):
+        urllib.request.urlopen("https://api.peviitor.ro/x", data=b"a=1")
+    with pytest.raises(sandbox.SandboxError):
+        requests.Session().put("https://api.peviitor.ro/v1/firme/company/add/", data="{}")
+
+
+def test_guard_does_not_get_in_the_way(monkeypatch, requests_mock):
+    import requests
+
+    monkeypatch.setenv("CRAWLER_SANDBOX", "true")
+    requests_mock.get("https://api.peviitor.ro/v1/company/", json={"ok": 1})
+    requests_mock.post("https://example.com/hook", json={"ok": 1})
+    assert requests.get("https://api.peviitor.ro/v1/company/").json() == {"ok": 1}      # reads are allowed
+    assert requests.post("https://example.com/hook", data="x").json() == {"ok": 1}      # other hosts are not touched
+    requests_mock.post("https://notpeviitor.ro/x", json={"ok": 1})
+    assert requests.post("https://notpeviitor.ro/x", data="x").status_code == 200       # look-alike host is not peviitor.ro
+    monkeypatch.delenv("CRAWLER_SANDBOX")
+    requests_mock.post("https://api.peviitor.ro/v1/scraper/jobs/upload/", json={"count": 0})
+    assert requests.post("https://api.peviitor.ro/v1/scraper/jobs/upload/", data="[]").status_code == 200   # switch off: normal
