@@ -11,7 +11,10 @@ import os
 import urllib.request
 from urllib.parse import urlparse
 
-import requests
+try:
+    import requests
+except ImportError:  # a workflow that only edits json (exclusion.yml) has no requests installed: nothing to guard there
+    requests = None  # type: ignore[assignment]
 
 READ_METHODS = ("GET", "HEAD", "OPTIONS")
 
@@ -42,13 +45,14 @@ def install() -> None:
     if _installed:
         return
     _installed = True
-    orig_request = requests.Session.request
+    if requests is not None:
+        orig_request = requests.Session.request
 
-    def guarded_request(self, method, url, *args, **kwargs):
-        check(method, url)
-        return orig_request(self, method, url, *args, **kwargs)
+        def guarded_request(self, method, url, *args, **kwargs):
+            check(method, url)
+            return orig_request(self, method, url, *args, **kwargs)
 
-    requests.Session.request = guarded_request  # type: ignore[method-assign]
+        requests.Session.request = guarded_request  # type: ignore[method-assign]
 
     orig_open = urllib.request.OpenerDirector.open
 
