@@ -145,7 +145,7 @@ Neverificat live: formele Workable/Recruitee/SmartRecruiters/Personio; sursa de 
 
 ## Publicare in peViitor (2026-11-29, `scraper/go_live.py`)
 
-Din 2026-11-29 inviitor-crawler scrie joburile in peViitor (nu mai e doar dry-run pentru joburi). Repo-ul e in organizatia `peviitor-scrapers`.
+Din 2026-11-29 inviitor-crawler scrie joburile in peViitor (nu mai e doar dry-run pentru joburi). Repo-ul e pe contul `TheTatu13` (mutat din organizatia `peviitor-scrapers` pe 2026-12-06, pana se decide cu peViitor unde sta).
 - Cum: `python -m scraper.go_live --state <state> --ledger <folder>` (in Actions: pasul „Publish to peViitor" din `crawler-run.yml`, la fiecare felie).
   Foloseste `api.upsert_jobs` (POST /v1/scraper/jobs/upload/, fara cheie, ca scraperele Brewtality).
 - Curatare la standard: company MAJUSCULE, CIF pe 8 cifre, locatia = localitate romaneasca exacta cu diacritice cu virgula (altfel `Romania`),
@@ -163,7 +163,7 @@ Joburile disparute de pe site nu sunt sterse de inviitor-crawler.
 ## Curatare la radacina (2026-12-03, issue-urile QA #7-#19 ale lui ale23yfm)
 
 Un singur modul, `scraper/cleaning.py`, folosit de `go_live.clean_job` (inainte de publicare) si de `jobs.confirm_ad` (cand se accepta o pagina ca anunt):
-- **scraperFile** (#7) = linkul RAW al yml-ului din repo (`https://raw.githubusercontent.com/peviitor-scrapers/inviitor-crawler/main/.github/workflows/crawler-run.yml`), nu linkul de repo / Actions (corectat dupa Diana; vechiul link ramane recunoscut ca al nostru si e migrat), ca la toate scraperele din flota. Numele vechi `konig-python-scraper` ramane recunoscut ca „al nostru" si e migrat de `reconcile`; documentele deja create se repara cu `python -m scraper.go_live --state ... --ledger ... --repair-companies`.
+- **scraperFile** (#7) = linkul RAW al yml-ului din repo (`https://raw.githubusercontent.com/TheTatu13/inviitor-crawler/main/.github/workflows/crawler-run.yml`), nu linkul de repo / Actions (corectat dupa Diana; vechiul link ramane recunoscut ca al nostru si e migrat), ca la toate scraperele din flota. Numele vechi `konig-python-scraper` ramane recunoscut ca „al nostru" si e migrat de `reconcile`; documentele deja create se repara cu `python -m scraper.go_live --state ... --ledger ... --repair-companies`.
 - **Titlu** (#17, #18, #19, #14): entitati HTML decodate (`F&amp;A` -> `F&A`), butoane lipite scoase („Aplica ->", „View role", „Vezi detalii"), salariul scos din titlu si pus in campul `salary` (`2250 EUR net`), workmode scos din titlu si pus in `workmode`, „Location: Cluj / Bihor County" taiat din titlu si pus in `location`, emoji decorative scoase. Salariul se citeste si de pe pagina anuntului (langa „salariu").
 - **Nu e job** (#8, #10, #11, #12, #14, #16, #13): titlu = data, pret, antet „N locuri de munca gasite pentru ...", produs/specificatie, apartament, articol de blog, oferta de excursie; URL in `/products/`, `/blog/` etc.; pagina cu date structurate Product/Article/RealEstateListing sau cuvinte de magazin/blog/imobiliare. `confirm_ad` cere acum cel putin un cuvant „tare" de anunt (responsabilitati, cerinte, oferim, salariu...), nu doar „aplica"/„experienta".
 - **Nu e in Romania** (#9, #15): tara/oras strain in titlu („pentru Olanda", „..., Franta"), in locatie sau in calea URL (`/locuri_de_munca/olanda/`), „work and travel", J-1, au pair.

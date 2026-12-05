@@ -103,7 +103,8 @@ def test_the_api_down_stops_sending_after_five_firms_in_a_row(tmp_path, monkeypa
 
 def test_a_fork_or_copy_never_writes():
     assert safety.writes_allowed(None) and safety.writes_allowed("")
-    assert safety.writes_allowed("peviitor-scrapers/inviitor-crawler") and safety.writes_allowed("Peviitor-Scrapers/Inviitor-Crawler")
+    assert safety.writes_allowed("TheTatu13/inviitor-crawler") and safety.writes_allowed("thetatu13/Inviitor-Crawler")
+    assert not safety.writes_allowed("peviitor-scrapers/inviitor-crawler")
     assert not safety.writes_allowed("DianaDaraban/inviitor-crawler")
     assert not safety.writes_allowed("TheTatu13/inviitor-crawler-sandbox")
 
@@ -115,7 +116,7 @@ def test_main_forces_preview_inside_a_fork(tmp_path, monkeypatch):
     G.main(["--state", str(tmp_path), "--no-liveness"])
     assert seen["preview"] is True
     seen.clear()
-    monkeypatch.setenv("GITHUB_REPOSITORY", "peviitor-scrapers/inviitor-crawler")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "TheTatu13/inviitor-crawler")
     monkeypatch.delenv("CRAWLER_SANDBOX", raising=False)
     G.main(["--state", str(tmp_path), "--no-liveness"])
     assert seen["preview"] is False

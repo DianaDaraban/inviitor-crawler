@@ -90,7 +90,7 @@ def test_build_values():
     assert doc["address"] == ["Municipiul Sibiu, Sibiu"]
     assert doc["website"] == ["https://sobis.ro"]
     assert doc["lastScraped"] == "2026-11-13"
-    assert doc["scraperFile"] == "https://raw.githubusercontent.com/peviitor-scrapers/inviitor-crawler/main/.github/workflows/crawler-run.yml"
+    assert doc["scraperFile"] == "https://raw.githubusercontent.com/TheTatu13/inviitor-crawler/main/.github/workflows/crawler-run.yml"
     assert doc["existingJobsCount"] == [3]
 
 
@@ -353,6 +353,11 @@ def test_padded_variants_are_the_same_key():
 
 def test_scraper_file_is_the_raw_yml_link_and_the_old_actions_page_link_is_still_ours():
     from scraper.company_doc import ACTIONS_PAGE_FILE, LEGACY_SCRAPER_FILES, SCRAPER_FILE
-    assert SCRAPER_FILE.startswith("https://raw.githubusercontent.com/peviitor-scrapers/inviitor-crawler/main/.github/workflows/")
+    assert SCRAPER_FILE.startswith("https://raw.githubusercontent.com/TheTatu13/inviitor-crawler/main/.github/workflows/")
     assert SCRAPER_FILE.endswith(".yml")
     assert ACTIONS_PAGE_FILE in LEGACY_SCRAPER_FILES and SCRAPER_FILE not in LEGACY_SCRAPER_FILES
+
+
+def test_the_organisation_raw_link_is_still_recognised_as_ours():
+    from scraper.company_doc import LEGACY_SCRAPER_FILES, ORG_RAW_FILE, SCRAPER_FILE
+    assert ORG_RAW_FILE in LEGACY_SCRAPER_FILES and ORG_RAW_FILE != SCRAPER_FILE

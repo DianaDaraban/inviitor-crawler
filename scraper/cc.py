@@ -18,7 +18,7 @@ from . import jobs as J
 INDEX = "https://index.commoncrawl.org"
 DATA = "https://data.commoncrawl.org"
 PATH_HINT = r".*(cariere|career|jobs?/|joburi|locuri-de-munca|loc-de-munca|angaj|recrut|vacan|pozitii|posturi|oferta).*"
-UA = "inviitor-crawler/0.1 (volunteer project; github.com/peviitor-scrapers/inviitor-crawler; read-only)"
+UA = "inviitor-crawler/0.1 (volunteer project; github.com/TheTatu13/inviitor-crawler; read-only)"
 
 
 def latest_crawls(get: Callable[[str], str], n: int = 2) -> list[str]:

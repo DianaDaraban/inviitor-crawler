@@ -260,7 +260,7 @@ def test_repair_companies_only_touches_documents_with_the_old_konig_name(tmp_pat
     r = publish.repair_companies(led, fetch=lambda c: live[c], anaf=lambda cifs, today: rec, put_company=put.append, sleep=lambda s: None)
     assert (r["checked"], r["mine"], r["repaired"]) == (2, 1, 1)
     assert put[0]["id"] == "01234567" and put[0]["website"] == ["https://x.ro"]
-    assert put[0]["scraperFile"] == "https://raw.githubusercontent.com/peviitor-scrapers/inviitor-crawler/main/.github/workflows/crawler-run.yml"
+    assert put[0]["scraperFile"] == "https://raw.githubusercontent.com/TheTatu13/inviitor-crawler/main/.github/workflows/crawler-run.yml"
     put.clear()
     r = publish.repair_companies(led, fetch=lambda c: live[c], preview=True, put_company=put.append, sleep=lambda s: None)
     assert put == [] and r["mine"] == 1 and r["repaired"] == 0

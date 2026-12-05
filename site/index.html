@@ -111,7 +111,7 @@ footer{border-top:1px solid var(--line);color:var(--mut);font-size:13px;padding:
    <li>Datele despre firme (angajați, cifră de afaceri, județ) vin de la ANAF; inviitor-crawler nu publică date personale.</li>
    <li class="mut"><span id="chk"></span> de firme au fost verificate la ANAF, dar aici apar doar cele cu site găsit.</li></ul>
    <h2>Legături</h2>
-   <p><a href="https://peviitor.ro" rel="noopener">peViitor.ro</a> · <a href="https://github.com/peviitor-scrapers/inviitor-crawler" rel="noopener">codul inviitor-crawler</a> · <a href="https://peviitor-scrapers.github.io/peviitor-evidenta/" rel="noopener">evidența scraperelor</a></p>
+   <p><a href="https://peviitor.ro" rel="noopener">peViitor.ro</a> · <a href="https://github.com/TheTatu13/inviitor-crawler" rel="noopener">codul inviitor-crawler</a> · <a href="https://peviitor-scrapers.github.io/peviitor-evidenta/" rel="noopener">evidența scraperelor</a></p>
   </div>
  </section>
 </main>
@@ -125,7 +125,7 @@ var PAGE_J = 30, PAGE_F = 50;
 /* admin mode: open the page once with ?admin=1 (stored in this browser; ?admin=0 turns it off). It only shows the buttons "Scoate firma" / "Scoate jobul":
    they open a pre-filled GitHub issue, and the repository workflow obeys it only when the author is a collaborator of the repo. */
 var ADMIN = (function () { try { var q = new URLSearchParams(location.search).get("admin"); if (q === "1") localStorage.setItem("inv_admin", "1"); else if (q === "0") localStorage.removeItem("inv_admin"); return localStorage.getItem("inv_admin") === "1"; } catch (e) { return false; } })();
-var ISSUE_NEW = "https://github.com/peviitor-scrapers/inviitor-crawler/issues/new";
+var ISSUE_NEW = "https://github.com/TheTatu13/inviitor-crawler/issues/new";
 function issueUrl(title, body) { return ISSUE_NEW + "?title=" + encodeURIComponent(title) + "&body=" + encodeURIComponent(body); }
 function btnJob(r) { return '<a class="btn dng" target="_blank" rel="noopener noreferrer" href="' + esc(issueUrl("[scoate-job] " + r[J.URL], "Job: " + r[J.TITLU] + "\nFirma: " + r[J.FIRMA] + "\nMotiv: ")) + '">Scoate jobul</a>'; }
 function btnFirm(cif, name) { return '<a class="btn dng" target="_blank" rel="noopener noreferrer" href="' + esc(issueUrl("[scoate-firma] " + cif, "Firma: " + name + "\nMotiv: ")) + '">Scoate firma</a>'; }

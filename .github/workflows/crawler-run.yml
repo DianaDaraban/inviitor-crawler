@@ -122,7 +122,7 @@ jobs:
           CRAWLER_PUBLISH: ${{ vars.CRAWLER_PUBLISH }}
           CRAWLER_QUALITY_GATE: ${{ vars.CRAWLER_QUALITY_GATE }}   # empty/reject (default) or strict: see CRAWLER.md
           # a fork / copy of this repository only reads (its ledger would not be the official one): scraper/go_live.py also enforces it
-          CRAWLER_SANDBOX: ${{ github.repository != 'peviitor-scrapers/inviitor-crawler' && 'true' || vars.CRAWLER_SANDBOX }}   # true: read peViitor, never write
+          CRAWLER_SANDBOX: ${{ github.repository != 'TheTatu13/inviitor-crawler' && 'true' || vars.CRAWLER_SANDBOX }}   # true: read peViitor, never write
         run: |
           url="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
           git clone -q --depth 1 --branch publish-state "$url" pub_repo 2>/dev/null || { mkdir pub_repo; git -C pub_repo init -q -b publish-state; git -C pub_repo remote add origin "$url"; }

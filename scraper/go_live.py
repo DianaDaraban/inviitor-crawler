@@ -44,7 +44,7 @@ log = logging.getLogger("scraper.go_live")
 
 COMPANY_URL = "https://api.peviitor.ro/v1/company/"
 _HEADERS = {"origin": "https://peviitor.ro", "referer": "https://peviitor.ro/",
-            "User-Agent": "inviitor-crawler/0.2 (volunteer project; github.com/peviitor-scrapers/inviitor-crawler)"}
+            "User-Agent": "inviitor-crawler/0.2 (volunteer project; github.com/TheTatu13/inviitor-crawler)"}
 BATCH = 50          # jobs per upload
 PAUSE = 1.0         # seconds between calls (the Solr runs on a small board)
 PURGE_MAX_SHARE = 0.10   # automatic clean-up never deletes more than this share of what inviitor-crawler published in one run ...
