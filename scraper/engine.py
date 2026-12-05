@@ -435,7 +435,8 @@ def run_firm(cif: str, company: str, site: str | None, rows: list[dict], *, fetc
             merged.append(r)
     models = [M.to_job_model(r, cif, company) for r in merged]
     models, bad = V.filter_valid_jobs(models)
-    models = [j for j in models if j["url"] in anofm_urls or allowed_url(j["url"], site)]
+    vouched = J.vouched_hosts(ctx.pages, site) if site else set()  # a board the firm's own careers pages send candidates to
+    models = [j for j in models if j["url"] in anofm_urls or allowed_url(j["url"], site) or J._host(j["url"]) in vouched]  # noqa: SLF001
     alive, dead, checks = [], [], 0
     for job in models:
         if job["url"] in anofm_urls:

@@ -239,6 +239,8 @@ _SECTION_HEADING = re.compile(
     # "Roluri disponibile", "Joburi deschise", "Oportunitati de angajare": the list page of the careers site, not one vacancy
     r"^(?:roluri|joburi|job-uri)(?:\s+de\s+munca)?\s+(?:disponibile|vacante|deschise|libere|active|actuale)\W*$|"
     r"^oportunitati\s+de\s+(?:angajare|cariera|munca)\W*$|"
+    # "General Application CRH Romania", "Candidatura spontana": an open invitation to send a CV, not a vacancy
+    r"^(?:general|spontaneous|open)\s+application\b|^candidatur[a-z]*\s+spontan|^aplicatie\s+generala|"
     # "Crestere si dezvoltare", "Beneficii", "Cultura noastra": a topic of the employer-brand section
     r"^(?:crestere|dezvoltare|beneficii|cultura|valori|misiune|viziune|diversitate|sustenabilitate)(?:\s+(?:si|and)\s+[a-z]+|\s+noastra?)?\W*$")
 _PROMO_VERB = re.compile(r"^(?:descopera|discover|cunoaste|intalneste|afla\s+mai\s+mult)\b")

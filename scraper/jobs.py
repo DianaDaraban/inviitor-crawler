@@ -428,7 +428,8 @@ _AD_WORDS = ("responsabilit", "responsibilit", "cerinte", "requirements", "quali
              "beneficii", "aplica", "apply", "candidat", "experienta", "experience", "program de lucru", "salariu",
              "contract de munca", "sarcini", "atributii", "descrierea jobului", "job description")
 _STRONG_WORDS = ("responsabilit", "responsibilit", "cerinte", "requirements", "qualifications", "oferim", "we offer", "beneficii",
-                 "atributii", "sarcini", "descrierea jobului", "job description", "program de lucru", "contract de munca", "salariu")
+                 "atributii", "sarcini", "descrierea jobului", "job description", "program de lucru", "contract de munca", "salariu",
+                 "skills we are seeking", "we are looking for", "cautam", "profilul candidatului", "about the role")
 _GENERIC_TITLES = {"cariere", "careers", "joburi", "jobs", "career", "job", "home", "acasa", "aplica acum", "apply now"}
 
 
@@ -487,6 +488,31 @@ def _h1(page_html: str) -> str:
     return html_to_text(m.group(1)) if m else ""
 
 
+def _slug_tokens(url: str) -> set[str]:
+    return {t for t in re.findall(r"[a-z0-9]+", _ascii(urllib.parse.urlsplit(url).path.rstrip("/").rsplit("/", 1)[-1])) if len(t) >= 3}
+
+
+def _matches_slug(title: str, slug: set[str]) -> bool:
+    tokens = {t for t in re.findall(r"[a-z0-9]+", _ascii(title)) if len(t) >= 3}
+    shared = tokens & slug
+    return bool(shared) and (len(shared) / len(tokens) >= 0.6 or slug <= tokens)
+
+
+def _ad_title(page_html: str, ad_url: str) -> str:
+    """The title of an ad page. The first h1 unless it is the site banner ("msg Romania | Roluri disponibile") or missing: then the
+    first h1-h3 heading that names the same job as the URL slug (/sap-abap-developer/ -> "SAP ABAP Developer (mid & senior level)")."""
+    first = _h1(page_html)
+    slug = _slug_tokens(ad_url)
+    if not slug or (first and _matches_slug(cleaning.clean_title(first).title, slug)):
+        return first
+    for tag in ("h1", "h2", "h3"):
+        for m in re.finditer(rf"<{tag}\b[^>]*>(.*?)</{tag}>", page_html or "", re.I | re.S):
+            text = html_to_text(m.group(1)).strip()
+            if text and _matches_slug(cleaning.clean_title(text).title, slug):
+                return text
+    return first
+
+
 def confirm_ad(company: str, ad_url: str, ad_html: str) -> dict | None:
     """Accept a page as a job ad only with proof: JobPosting JSON-LD, or an h1 title that matches the URL slug plus >= 2
     job-ad words (or, for numeric-id URLs, >= 5 words). Site banners, generic titles and articles are rejected."""
@@ -495,7 +521,7 @@ def confirm_ad(company: str, ad_url: str, ad_html: str) -> dict | None:
         return ld[0]
     if cleaning.non_job_url(ad_url) or cleaning.foreign_url(ad_url):
         return None  # /products/..., /blog/..., /locuri_de_munca/olanda/...
-    raw_title = _h1(ad_html)
+    raw_title = _ad_title(ad_html, ad_url)
     cleaned = cleaning.clean_title(raw_title)  # no entities, buttons, salary, work mode or "Location:" in the title
     title = cleaned.title
     if not title or cleaning.non_job_title(title) or cleaning.foreign_reason(title):
@@ -525,12 +551,51 @@ def confirm_ad(company: str, ad_url: str, ad_html: str) -> dict | None:
     return job
 
 
+def _unesc(href: str) -> str:
+    return _html.unescape(_html.unescape(href))
+
+
+_CTA = re.compile(r"trimite|aplic|apply|detalii|details|vezi|view|citeste|read", re.I)
+
+
+def vouched_hosts(pages: dict[str, str], site: str) -> set[str]:
+    """Other hosts the firm's own careers pages send its candidates to ("Trimite CV" -> jobs.crh.com/default/job/...): a host counts when
+    at least two job links on those pages point to it, so one stray link to a partner never makes a board of it."""
+    count: dict[str, int] = {}
+    for url, html in pages.items():
+        if url == site:
+            continue
+        for m in re.finditer(r'<a\b[^>]*?href=["\']([^"\'#][^"\']*)["\'][^>]*>(.*?)</a>', html or "", re.I | re.S):
+            link = normalize_link(urllib.parse.urljoin(url, _unesc(m.group(1))))
+            if not link or _same_site(link, site) or not link.startswith("http"):
+                continue
+            path = urllib.parse.urlsplit(link).path.lower()
+            if _JOB_PATH.search(path) and _CTA.search(html_to_text(m.group(2))) and is_ad_link(link) and not _is_stop_path(path):
+                count[_host(link)] = count.get(_host(link), 0) + 1
+    return {h for h, n in count.items() if n >= 2}
+
+
+def external_ad_links(page_html: str, page_url: str, site: str, hosts: set[str]) -> list[str]:
+    """Job links of a careers page that lead to a vouched external board."""
+    found = []
+    for m in re.finditer(r'<a\b[^>]*?href=["\']([^"\'#][^"\']*)["\']', page_html or "", re.I):
+        link = normalize_link(urllib.parse.urljoin(page_url, _unesc(m.group(1))))
+        if link and _host(link) in hosts and _JOB_PATH.search(urllib.parse.urlsplit(link).path.lower()) and is_ad_link(link) and link not in found:
+            found.append(link)
+    return found
+
+
 def extract_listing_ads(company: str, pages: dict[str, str], site: str, get: Callable[[str], str], max_ads: int = 30) -> list[dict]:
     """Follow the job-ad links of a careers listing and parse each ad page (at most `max_ads`)."""
     cands: list[str] = []
     careers_pages = {u: h for u, h in pages.items() if u != site} or pages
     for url, html in careers_pages.items():
         for link in candidate_ad_links(html, url, site):
+            if link not in cands:
+                cands.append(link)
+    hosts = vouched_hosts(careers_pages, site)
+    for url, html in careers_pages.items():
+        for link in external_ad_links(html, url, site, hosts):
             if link not in cands:
                 cands.append(link)
     jobs = []

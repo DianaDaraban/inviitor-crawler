@@ -190,3 +190,15 @@ def test_website_is_guessed_and_verified_strictly_when_no_other_source():
     res = run(pages, "EGALA SRL", None)
     assert res["site"] == "https://egala.ro" and res["site_source"] == "guess"
     assert run({"https://egala.ro": "<html>Egala fan club</html>"}, "EGALA SRL", None)["site"] is None
+
+
+def test_engine_keeps_jobs_of_a_board_the_careers_page_sends_candidates_to():
+    body = "<p>We are looking for a person. Responsibilities: build. Requirements: experience. Apply now. We offer benefits.</p>"
+    ad = lambda t: f"<html><body><h1>{t}</h1>{body}</body></html>"  # noqa: E731
+    pages = {"https://gama.ro": '<a href="/cariere/oportunitati-de-angajare">c</a>',
+             "https://gama.ro/cariere/oportunitati-de-angajare": '<a href="https://jobs.board.example/default/job/HR-Business-Partner/1-en">Trimite CV</a>'
+                                                                  '<a href="https://jobs.board.example/default/job/Production-Engineer-Constanta/2-en">Trimite CV</a>',
+             "https://jobs.board.example/default/job/HR-Business-Partner/1-en": ad("HR Business Partner"),
+             "https://jobs.board.example/default/job/Production-Engineer-Constanta/2-en": ad("Production Engineer Constanta")}
+    res = run(pages, name="Gama", website="gama.ro")
+    assert sorted(j["title"] for j in res["jobs"]) == ["HR Business Partner", "Production Engineer Constanta"], res
