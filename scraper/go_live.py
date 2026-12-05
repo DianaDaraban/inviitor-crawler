@@ -586,7 +586,8 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
         if todo and not preview:
             safety.save_json(pub_path, published)
 
-    pre = {"checked": 0, "dead": 0, "off": False, "ok": set()}      # dead-link checks of new ANOFM ads in this run
+    pre = {"checked": {"anofm": 0, "site": 0}, "dead": {"anofm": 0, "site": 0}, "off": {"anofm": False, "site": False},
+           "ok": set()}                                                       # applicability checks of NEW jobs in this run (ATS excluded: they have their own feed)
     for cif, jobs in sorted(jobs_by_cif.items()):
         if max_firms is not None and stats["firms_published"] >= max_firms:
             break
@@ -641,26 +642,28 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
                                    or (j["url"] in mine_urls and refreshed.get(j["url"]) != safety.FILTER_VERSION
                                        and _drifted(j, live_docs.get(j["url"]))))
                and not (anomaly == "suspect_spike" and j["url"] not in mine_urls)]
-        if check_live is not None and not preview and any(_is_anofm(j["url"]) and j["url"] not in existing for j in new):
-            # "ANOFM ads are current by definition" is not true: ~1 in 5 of the pages was already gone (404) when it was published
+        if check_live is not None and not preview and any(_kind(j["url"]) != "ats" and j["url"] not in existing for j in new):
+            # "the ad is current by definition" is false: ~1 in 5 ANOFM pages was already gone (404) when published, and own-site pages
+            # can say "position filled" with a 200. Only a job people can really apply to is sent: check the page first.
             kept = []
             for j in new:
                 u = j["url"]
-                if not _is_anofm(u) or u in existing:          # only what peViitor does not hold yet is (re)sent: check it first
+                kind = _kind(u)
+                if kind == "ats" or u in existing:             # only what peViitor does not hold yet is (re)sent: check it first
                     kept.append(j)
                     continue
-                if pre["off"] or pre["checked"] >= safety.MAX_ANOFM_PRECHECKS:
-                    stats["anofm_deferred"] = stats.get("anofm_deferred", 0) + 1       # checked (and sent) in a later run
+                if pre["off"][kind] or pre["checked"][kind] >= _budget(kind, "PRECHECKS"):
+                    stats[kind + "_deferred"] = stats.get(kind + "_deferred", 0) + 1       # checked (and sent) in a later run
                     continue
-                pre["checked"] += 1
+                pre["checked"][kind] += 1
                 status = check_live(u)
                 sleep(0.2)
                 if status in safety.CLOSED_STATUSES:
-                    pre["dead"] += 1
-                    if pre["checked"] >= 20 and pre["dead"] / pre["checked"] > safety.ANOFM_MASS_404_SHARE:
-                        pre["off"] = True
-                        alert("anofm_mass_404", cif="*", checked=pre["checked"], dead=pre["dead"])
-                    stats["anofm_dead_skipped"] = stats.get("anofm_dead_skipped", 0) + 1
+                    pre["dead"][kind] += 1
+                    if pre["checked"][kind] >= 20 and pre["dead"][kind] / pre["checked"][kind] > safety.MASS_404_SHARE:
+                        pre["off"][kind] = True
+                        alert(kind + "_mass_404", cif="*", checked=pre["checked"][kind], dead=pre["dead"][kind])
+                    stats[kind + "_dead_skipped"] = stats.get(kind + "_dead_skipped", 0) + 1
                     pre["ok"].add(u)                                                  # answered once in this run: not asked again below
                     note(cif=cif, action="skip-dead-link", url=u, status=status)
                     continue
@@ -701,10 +704,10 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
         safety.save_json(comp_path, sorted(comp_done))
     if firm_rows is not None and not preview and not sw["delete"]:
         stats["jobs_closed"] = _close_vanished(published, jobs_by_cif, firm_rows, blocked, rejected, history, liveness,
-                                               remove_job, alert, check_live, sleep, only=in_canary)
+                                               remove_job, alert, check_live, sleep, only=in_canary, checked=pre["ok"])
         safety.save_json(pub_path, published)
     if check_live is not None and not preview and not sw["delete"]:
-        closed_anofm = _recheck_anofm(published, blocked, liveness, remove_job, alert, check_live, sleep, only=in_canary, seed=run_id, skip=pre["ok"])  # "ok" = already asked in this run
+        closed_anofm = _recheck_live(published, blocked, liveness, remove_job, alert, check_live, sleep, only=in_canary, seed=run_id, skip=pre["ok"])  # "ok" = already asked in this run
         if closed_anofm:
             stats["jobs_closed"] = stats.get("jobs_closed", 0) + closed_anofm
             safety.save_json(pub_path, published)
@@ -739,51 +742,78 @@ def _is_anofm(url: str) -> bool:
     return urlparse(str(url or "")).netloc.lower() == safety.ANOFM_HOST
 
 
-def _recheck_anofm(published, blocked, liveness, remove_job, alert, check_live, sleep, now=None, only=None, seed="", skip=()) -> int:
-    """ANOFM ads that are still in the scrape can be dead too (the ad page answers 404 / 410 while the list still names it).
-    A run re-checks at most MAX_ANOFM_RECHECKS published ads: the ones with a first strike that is 24 h old come first, then a
-    shuffled slice of the rest (a different one every run). A dead link must be seen twice, 24 h apart, before the job is closed.
-    If most of the checks of one run are dead, ANOFM itself is probably down: nothing is decided and an alert is raised."""
+def _kind(url: str) -> str:
+    """Where a job lives: ``anofm`` (public ad pages), ``ats`` (a feed that already knows when a job closes; their pages answer 429
+    to a checker, so they are never asked) or ``site`` (the firm's own pages: nobody tells us when they close)."""
+    if _is_anofm(url):
+        return "anofm"
+    return "ats" if jobscore.host_is_ats(str(url or "")) else "site"
+
+
+def _budget(kind: str, what: str) -> int:
+    return getattr(safety, "MAX_%s_%s" % (kind.upper(), what))
+
+
+def _recheck_live(published, blocked, liveness, remove_job, alert, check_live, sleep, now=None, only=None, seed="", skip=(),
+                  kinds=("anofm", "site")) -> int:
+    """Published jobs that are still in the scrape can be dead too (the page answers 404 / 410, or says the position is filled, while
+    the list still names it). A run re-checks at most MAX_*_RECHECKS published jobs of each kind: the ones with a first strike that is
+    24 h old come first, then a shuffled slice of the rest (a different one every run). A dead link must be seen twice, 24 h apart,
+    before the job is closed; on own sites one firm loses at most MAX_UNCERTAIN_DELETE_SHARE of its jobs per run.
+    If most of the checks of one kind are dead in one run, the checker (or the site) is broken: nothing is decided and an alert is raised."""
     import hashlib
     now = now or datetime.now(timezone.utc)
-    due, rest = [], []
+    buckets = {k: ([], []) for k in kinds}
+    sizes = {c: len(v) for c, v in published.items()}
     for cif, urls in sorted(published.items()):
         if cif in blocked or (only and not only(cif)):
             continue
         for u in urls:
-            if not _is_anofm(u) or u in skip:       # skip: just checked by the pre-upload check of this run
+            kind = _kind(u)
+            if kind not in buckets or u in skip:       # skip: just checked by the pre-upload check / the vanished-jobs pass of this run
                 continue
             entry = liveness.get(u)
             if entry is None:
-                rest.append((cif, u))
+                buckets[kind][1].append((cif, u))
             elif now - datetime.fromisoformat(entry["first"]) >= safety.LIVENESS_GAP:
-                due.append((cif, u))
-    rest.sort(key=lambda cu: hashlib.sha1((seed + cu[1]).encode()).hexdigest())
-    verdicts = []
-    for cif, u in (due + rest)[:safety.MAX_ANOFM_RECHECKS]:
-        verdicts.append((cif, u, check_live(u)))
-        sleep(0.2)
-    dead = sum(1 for _, _, s in verdicts if s in safety.CLOSED_STATUSES)
-    if len(verdicts) >= 20 and dead / len(verdicts) > safety.ANOFM_MASS_404_SHARE:
-        alert("anofm_mass_404", cif="*", checked=len(verdicts), dead=dead)
-        return 0
+                buckets[kind][0].append((cif, u))
     closed = 0
-    for cif, u, status in verdicts:
-        entry, drop = safety.liveness_verdict(liveness.get(u), status, now)
-        if entry is None:
-            liveness.pop(u, None)
-        else:
-            liveness[u] = entry
-        if drop:
-            remove_job(cif, u, "DEAD_LINK_ANOFM")
+    for kind in kinds:
+        due, rest = buckets[kind]
+        rest.sort(key=lambda cu: hashlib.sha1((seed + cu[1]).encode()).hexdigest())
+        verdicts = []
+        for cif, u in (due + rest)[:_budget(kind, "RECHECKS")]:
+            verdicts.append((cif, u, check_live(u)))
+            sleep(0.2)
+        dead = sum(1 for _, _, s in verdicts if s in safety.CLOSED_STATUSES)
+        if len(verdicts) >= 20 and dead / len(verdicts) > safety.MASS_404_SHARE:
+            alert(kind + "_mass_404", cif="*", checked=len(verdicts), dead=dead)
+            continue
+        per_firm: dict[str, int] = {}
+        for cif, u, status in verdicts:
+            entry, drop = safety.liveness_verdict(liveness.get(u), status, now)
+            if entry is None:
+                liveness.pop(u, None)
+            else:
+                liveness[u] = entry
+            if not drop:
+                continue
+            if kind == "site" and per_firm.get(cif, 0) >= max(1, int(safety.MAX_UNCERTAIN_DELETE_SHARE * sizes.get(cif, 0))):
+                continue                                # the strike stays in the ledger; the rest of this firm closes in a later run
+            remove_job(cif, u, "DEAD_LINK_ANOFM" if kind == "anofm" else "DEAD_LINK")
             published[cif] = [x for x in published[cif] if x != u]
             liveness.pop(u, None)
+            per_firm[cif] = per_firm.get(cif, 0) + 1
             closed += 1
     return closed
 
 
+def _recheck_anofm(*args, **kw) -> int:
+    return _recheck_live(*args, **dict(kw, kinds=("anofm",)))
+
+
 def _close_vanished(published, jobs_by_cif, firm_rows, blocked, rejected, history, liveness, remove_job, alert, check_live,
-                    sleep, now=None, only=None) -> int:
+                    sleep, now=None, only=None, checked=None) -> int:
     """Retire published jobs that are gone. Absent from a healthy ATS answer = closed at once; any other firm: the dead link
     (404/410) must be seen twice, 24 h apart. A firm under suspicion (zero jobs after having several) is left alone."""
     now = now or datetime.now(timezone.utc)
@@ -808,6 +838,8 @@ def _close_vanished(published, jobs_by_cif, firm_rows, blocked, rejected, histor
                 if checks >= safety.MAX_LIVENESS_CHECKS:
                     break
                 checks += 1
+                if checked is not None:
+                    checked.add(u)                                  # asked in this run: the re-check pass does not ask again
                 entry, drop = safety.liveness_verdict(liveness.get(u), check_live(u), now)
                 if entry is None:
                     liveness.pop(u, None)

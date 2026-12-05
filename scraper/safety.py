@@ -34,6 +34,9 @@ ANOFM_HOST = "mediere.anofm.ro"
 MAX_ANOFM_PRECHECKS = 120             # dead-link checks of NEW ANOFM ads per run (an ad whose page is gone is not sent)
 MAX_ANOFM_RECHECKS = 120              # re-checks of already published ANOFM ads per run (404/410 seen twice, 24 h apart: closed)
 ANOFM_MASS_404_SHARE = 0.6            # more than this share of 20+ checks dead in one run: ANOFM itself is broken, decide nothing
+MASS_404_SHARE = ANOFM_MASS_404_SHARE
+MAX_SITE_PRECHECKS = 120              # same for NEW jobs on a firm's own site (every non-ATS, non-ANOFM host): a 404/410 or a 'position filled' page is not sent
+MAX_SITE_RECHECKS = 120               # re-checks of published jobs on own sites per run (two strikes 24 h apart close them)
 ATS_METHODS = {"greenhouse", "lever", "lever_eu", "workable", "recruitee", "smartrecruiters", "personio", "workday", "ashby"}
 UNHEALTHY_FLAGS = {"truncated", "engine_error", "suspect_zero", "checks_capped", "hard_timeout", "recipe_drift", "cold_skip"}
 

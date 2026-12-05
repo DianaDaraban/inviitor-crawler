@@ -81,6 +81,18 @@ def test_status_scans_content_for_expired_markers():
     assert [n.status(u) for u in ("https://a.ro/live", "https://a.ro/gone", "https://a.ro/404", "https://dead.ro/x")] == [200, 410, 404, 0]
 
 
+def test_status_expired_marker_beyond_first_20kb_and_without_diacritics():
+    head = b"<html><head>" + b"<meta name='x' content='y'>" * 1500 + b"</head><body>"
+    gone = head + "<div>Această poziție nu mai este disponibilă</div>".encode() + b"</body></html>"
+    gone2 = head + b"<p>Pozitia a fost ocupata</p></body></html>"
+    live = head + b"<h1>Dev</h1><p>Aplica acum</p></body></html>"
+    bundle = head + b"<script>var t={a:'This position has been filled'}</script><h1>Dev</h1></body></html>"
+    assert len(gone) > 30000
+    n, _ = mk({"https://a.ro/g": [(200, {}, gone)], "https://a.ro/g2": [(200, {}, gone2)],
+               "https://a.ro/l": [(200, {}, live)], "https://a.ro/b": [(200, {}, bundle)]}, interval=0, retries=0)
+    assert [n.status(u) for u in ("https://a.ro/g", "https://a.ro/g2", "https://a.ro/l", "https://a.ro/b")] == [410, 410, 200, 200]
+
+
 def test_post_json_and_disk_cache(tmp_path):
     n, _ = mk({"https://x.ro/api": [(200, {}, json.dumps({"rows": []}).encode())], "https://a.ro/p": [(200, {}, b"page")]},
               cache_dir=tmp_path, interval=0)

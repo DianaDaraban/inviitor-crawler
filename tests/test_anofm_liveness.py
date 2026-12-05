@@ -1,4 +1,4 @@
-"""ANOFM ads are not 'current by definition': a dead page (404/410) is not sent, and a published one is closed after two strikes 24 h apart."""
+"""(the same rules now cover every non-ATS site, see test_applicability_gate.py) ANOFM ads are not 'current by definition': a dead page (404/410) is not sent, and a published one is closed after two strikes 24 h apart."""
 import json
 from datetime import datetime, timedelta, timezone
 
@@ -42,7 +42,7 @@ def test_dead_new_anofm_ad_is_not_sent_but_alive_and_own_site_ads_are(tmp_path):
     r, sent, asked = go(st, {dead: 404})
     assert sorted(j["url"] for j in sent) == sorted([alive, own])
     assert r["anofm_dead_skipped"] == 1
-    assert own not in asked                                                    # only ANOFM links are checked before the upload
+    assert own in asked                                                        # own-site pages are checked too (see test_applicability_gate.py)
 
 
 def test_a_410_is_dead_too_and_an_unclear_answer_is_not(tmp_path):

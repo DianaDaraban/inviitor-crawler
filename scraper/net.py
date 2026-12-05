@@ -16,8 +16,10 @@ import hashlib
 import json
 import os
 import random
+import re
 import threading
 import time
+import unicodedata
 import urllib.error
 import urllib.request
 import urllib.robotparser
@@ -37,6 +39,25 @@ EXPIRED_MARKERS = (
     "anuntul a expirat", "anunțul a expirat", "postul a fost ocupat", "nu mai este disponibil", "pagina nu a fost gasita",
     "pagina nu a fost găsită", "pozitia a fost ocupata", "poziția a fost ocupată",
 )
+
+
+def _fold(text: str) -> str:
+    """Lower-case + strip diacritics (ț/ţ/t, ă/a ...), so markers match with or without them."""
+    return "".join(c for c in unicodedata.normalize("NFKD", text.lower()) if not unicodedata.combining(c))
+
+
+_FOLDED_MARKERS = tuple(dict.fromkeys(_fold(m) for m in EXPIRED_MARKERS))
+_INVISIBLE = re.compile(r"<(script|style|noscript|template)\b[^>]*>.*?</\1\s*>|<!--.*?-->", re.I | re.S)
+
+
+def page_says_expired(raw: bytes) -> bool:
+    """True when the VISIBLE text of the whole page carries an expiry phrase (not just its first 20 kB:
+    a long <head>/menu pushed 'position filled' banners out of view). Script/style blocks are ignored so a
+    translation bundle containing the phrase does not kill a live job."""
+    html = _INVISIBLE.sub(" ", raw.decode("utf-8", "replace"))
+    text = _fold(re.sub(r"<[^>]+>", " ", html))
+    text = re.sub(r"\s+", " ", text)
+    return any(m in text for m in _FOLDED_MARKERS)
 
 
 class NetError(Exception):
@@ -233,7 +254,7 @@ class Net:
             return 0
         if status >= 400:
             return status
-        if any(m in data[:20000].decode("utf-8", "replace").lower() for m in EXPIRED_MARKERS):
+        if page_says_expired(data):
             return 410
         return status
 
