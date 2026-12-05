@@ -133,7 +133,7 @@ def clean_job_why(raw: dict) -> tuple[dict | None, str]:
         locs = [x for x in locs if x != ROMANIA] or [ROMANIA]
         wm = str(raw.get("workmode") or "").strip().lower()
         wm = wm if wm in WORKMODES else cleaned.workmode
-        salary = str(raw.get("salary") or "").strip() or cleaned.salary
+        salary = cleaning.sane_salary(str(raw.get("salary") or "").strip() or cleaned.salary) or ""
         job = model.to_job_model(
             {"url": str(raw["url"]).strip(), "title": cleaned.title, "location": locs,
              "workmode": wm, "salary": salary,
@@ -188,6 +188,20 @@ def _owners(by_cif: dict[str, dict[str, dict]]) -> dict[str, str]:
     return owners
 
 
+def _infer_locations(d: dict[str, dict]) -> int:
+    """Jobs that only say "Romania" but whose title ends with a city ("... JYSK Borsa") get that city, when it is safe: the city is one of
+    the big cities, or the firm shows the pattern (3+ different places at the end of its titles), so a generic word is not mistaken for a place."""
+    cand = {u: model.city_from_title(j["title"]) for u, j in d.items() if j.get("location") == [ROMANIA]}
+    cand = {u: c for u, c in cand.items() if c}
+    big = {u: c for u, c in cand.items() if c in model.ROMANIAN_CITIES}
+    pattern = len(set(cand.values())) >= 3 and len(cand) >= 3
+    done = 0
+    for u, c in (cand if pattern else big).items():
+        d[u]["location"] = [c]
+        done += 1
+    return done
+
+
 def load_jobs(path: Path, rejected: set[tuple[str, str]] | None = None, reasons: dict | None = None, raws: dict | None = None,
               dups: dict | None = None, quarantined: dict | None = None, gate: str = "reject",
               firm_info: dict | None = None) -> dict[str, list[dict]]:
@@ -223,6 +237,8 @@ def load_jobs(path: Path, rejected: set[tuple[str, str]] | None = None, reasons:
                     raws[key] = raw
             continue
         by_cif.setdefault(job["cif"], {}).setdefault(job["url"], job)
+    for fc, d in by_cif.items():
+        _infer_locations(d)
     for fc, d in by_cif.items():
         # a site where most pages were already refused as "not a job" (articles, products, offers) is not a vacancy list:
         # what is left of it is almost surely more of the same

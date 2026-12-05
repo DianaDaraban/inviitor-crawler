@@ -161,7 +161,7 @@ def _anofm_salary(row: dict) -> str | None:
         lo, hi = float(row.get("minimum_salary") or 0), float(row.get("maximum_salary") or 0)
     except (TypeError, ValueError):
         return None
-    if not 0 < lo <= 200000:
+    if not 100 <= lo <= 200000:                       # ANOFM stores 1 (or 0) when the ad does not name a pay: that is no salary
         return None
     hi = hi if lo <= hi <= 200000 else lo
     amount = f"{lo:.0f}" if hi == lo else f"{lo:.0f}-{hi:.0f}"
@@ -323,3 +323,18 @@ def discover_website(rows: list[dict], company: str, get: Callable[[str], str], 
         if site:
             return site
     return None
+
+
+def city_from_title(title: str) -> str:
+    """The city a title ends with ("Asistent Vanzari JYSK Borsa", "Operator depozit, Deva"), or ''. Needs capitals and a title that is
+    longer than the place itself; the caller decides when a guess is safe (see go_live._infer_locations)."""
+    words = str(title or "").strip().split()
+    for n in (2, 1):
+        if len(words) <= n:
+            continue
+        cand = " ".join(words[-n:]).strip(" ,.;:()[]-\u2013|/")
+        if len(cand) >= 3 and cand[0].isupper():
+            city = best_city([cand])
+            if city:
+                return city
+    return ""

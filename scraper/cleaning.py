@@ -130,6 +130,9 @@ def _tidy(s: str) -> str:
     return s
 
 
+_TRAILING_DATE = re.compile(r"[\s,\-\u2013|]*\b\d{1,2}\s*[./-]\s*\d{1,2}\s*[./-]\s*(?:20)?\d{2}\s*$")
+
+
 def clean_title(raw) -> Cleaned:
     """Title as a person would write it, plus the salary / work mode / locations that were glued to it."""
     s = re.sub(r"\s+", " ", _EMOJI.sub(" ", unescape(raw))).strip()
@@ -174,6 +177,9 @@ def clean_title(raw) -> Cleaned:
         m = _WM_FIND.search(s)
         if m:
             out.workmode = _wm(m.group(1))
+    trimmed = _TRAILING_DATE.sub("", s).strip()
+    if re.search(r"[a-zA-Z]{3,}", trimmed):                  # "Cofetar Carrefour Unirii, Bucuresti 03-12-2026": the posting date is not part of the title
+        s = trimmed
     out.title = _tidy(s)
     return out
 
@@ -229,7 +235,12 @@ _SITE_PROMO = re.compile(r"\bin\s+cifre\b|^date\s+si\s+cifre\b|^job\s+opportunit
 # "Oamenii Bureau Veritas", "posturile disponibile", "Despre noi": the heading of a company / careers section, not one vacancy
 _SECTION_HEADING = re.compile(
     r"^oamenii\b|^(?:posturile|pozitiile|locurile(?:\s+de\s+munca)?|oportunitatile)\s+(?:disponibile|vacante|deschise|libere|active|actuale)\W*$|"
-    r"^(?:alatura-?te|join)\s+(?:noua|echipei|us|our\s+team)\W*$|^despre\s+(?:noi|companie|echipa|firma)\W*$")
+    r"^(?:alatura-?te|join)\s+(?:noua|echipei|us|our\s+team)\W*$|^despre\s+(?:noi|companie|echipa|firma)\W*$|"
+    # "Roluri disponibile", "Joburi deschise", "Oportunitati de angajare": the list page of the careers site, not one vacancy
+    r"^(?:roluri|joburi|job-uri)(?:\s+de\s+munca)?\s+(?:disponibile|vacante|deschise|libere|active|actuale)\W*$|"
+    r"^oportunitati\s+de\s+(?:angajare|cariera|munca)\W*$|"
+    # "Crestere si dezvoltare", "Beneficii", "Cultura noastra": a topic of the employer-brand section
+    r"^(?:crestere|dezvoltare|beneficii|cultura|valori|misiune|viziune|diversitate|sustenabilitate)(?:\s+(?:si|and)\s+[a-z]+|\s+noastra?)?\W*$")
 _PROMO_VERB = re.compile(r"^(?:descopera|discover|cunoaste|intalneste|afla\s+mai\s+mult)\b")
 
 
@@ -305,6 +316,8 @@ _ROMANIA_WORDS = re.compile(r"\bromania\b")
 # placement agencies write the destination in brackets or between dashes ("Zidar (Olanda) (m / f / nb)", "Ajutor bucatarie - Olanda- McDonalds")
 _ABROAD_MARKED = re.compile(rf"\(\s*(?:{_COUNTRIES})\s*\)|[-–—]\s*(?:{_COUNTRIES})\s*[-–—]")
 # "(m/w/d)", "(w/m/d)": the German gender tag; Romanian and English ads write (m/f) or (m/f/d)
+# French ads on a .ro careers site ("Technicien de Maintenance F / H (CDI) - Montceau-les-Mines"): F/H or H/F, (CDI)/(CDD), French job words
+_FRENCH_AD = re.compile(r"\b[fh]\s*/\s*[hf]\b|\(\s*cd[id]\s*\)|\b(?:technicien|ingenieur|alternance|apprenti|charge\s+de|conducteur\s+de)\b")
 _GERMAN_AD = re.compile(r"\(\s*(?:m\s*/\s*w|w\s*/\s*m)\s*/\s*[dx]\s*\)|\(\s*m\s*/\s*w\s*\)")
 
 
@@ -317,6 +330,8 @@ def foreign_reason(title: str, locations: list[str] | None = None) -> str | None
         return "job abroad (country in brackets / dashes in the title)"
     if _GERMAN_AD.search(f):
         return "German-language ad (m/w/d)"
+    if _FRENCH_AD.search(f):
+        return "French-language ad (F/H, CDI, technicien ...)"
     for loc in locations or []:
         lf = fold(loc)
         if not lf or lf == "romania":
@@ -340,12 +355,18 @@ _NON_JOB_SEGMENTS = {"product", "products", "produs", "produse", "shop", "magazi
                      "colectii", "colectie", "collections", "collection"}
 
 
+# /de-ce-bosch/..., /why-join-us/..., /povesti-de-succes/, /raftul-cu-experiente: pages that sell the employer, not vacancies
+_BRAND_SEGMENT = re.compile(r"^(?:de-ce|why)-|(?:^|-)(?:povesti|experiente|testimoniale|testimonials|stories)(?:-|$)")
+
+
 def non_job_url(url: str) -> str | None:
     """Reason when the URL lives in a shop / blog / real-estate section (``/products/...``, ``/blog/...``), else None."""
     from urllib.parse import urlsplit
     for seg in re.split(r"/+", urlsplit(str(url or "")).path.lower()):
         if seg in _NON_JOB_SEGMENTS:
             return f"URL is in a non-job section: /{seg}/"
+        if _BRAND_SEGMENT.search(seg):
+            return f"URL is in an employer-brand section: /{seg}/"
     return None
 
 
@@ -408,3 +429,16 @@ def non_job_page(page_html: str, text_folded: str | None = None) -> str | None:
     if sum(1 for w in _BLOG if w in text) >= 2:
         return "blog article"
     return None
+
+
+def sane_salary(text) -> str | None:
+    """A salary text whose RON amounts are placeholders ("1 RON", "1-2 RON net", "1-7300 RON brut": ANOFM stores 1 when the ad names no
+    pay) is not a salary: None. Anything else is returned as it was."""
+    t = str(text or "").strip()
+    if not t:
+        return None
+    if re.search(r"\b(?:ron|lei)\b", t, flags=re.I):
+        nums = [float(n.replace(",", ".")) for n in re.findall(r"\d+(?:[.,]\d+)?", t.replace(" ", "")) if n]
+        if nums and min(nums) < 100:
+            return None
+    return t
