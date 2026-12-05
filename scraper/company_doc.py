@@ -25,13 +25,16 @@ import re
 from datetime import date, datetime
 from typing import Any
 
-#: peViitor convention (QA issue #7): scraperFile = link to the workflow of the scraper's repo, like every fleet scraper.
-SCRAPER_FILE = "https://github.com/peviitor-scrapers/inviitor-crawler/actions/workflows/crawler-run.yml"
+#: peViitor convention (QA issue #7, Diana): scraperFile = RAW link to the workflow yml in the scraper's repo
+#: (raw.githubusercontent.com/.../main/.github/workflows/<file>.yml), not the repo / Actions page link.
+SCRAPER_FILE = "https://raw.githubusercontent.com/peviitor-scrapers/inviitor-crawler/main/.github/workflows/crawler-run.yml"
+#: the Actions-page link written before that correction: documents carrying it are ours and get the raw link
+ACTIONS_PAGE_FILE = "https://github.com/peviitor-scrapers/inviitor-crawler/actions/workflows/crawler-run.yml"
 #: what inviitor-crawler wrote before that convention; documents carrying it are still inviitor-crawler's own.
 LEGACY_SCRAPER_FILE = "konig-python-scraper"
 #: the workflow link before the repo/workflow rename: documents carrying it are ours and get the new link
 OLD_WORKFLOW_FILE = "https://github.com/peviitor-scrapers/Konig/actions/workflows/konig-run.yml"
-LEGACY_SCRAPER_FILES = frozenset({LEGACY_SCRAPER_FILE, OLD_WORKFLOW_FILE})
+LEGACY_SCRAPER_FILES = frozenset({LEGACY_SCRAPER_FILE, OLD_WORKFLOW_FILE, ACTIONS_PAGE_FILE})
 CIF_WIDTH = 8
 STATUSES = ("activ", "suspendat", "inactiv", "radiat")
 

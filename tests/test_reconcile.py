@@ -101,7 +101,7 @@ def test_document_with_the_pre_rename_workflow_link_is_migrated_too():
 
 
 def test_scraperfile_is_the_workflow_link_of_the_crawler_repo():
-    assert ours()["scraperFile"] == "https://github.com/peviitor-scrapers/inviitor-crawler/actions/workflows/crawler-run.yml"
+    assert ours()["scraperFile"] == "https://raw.githubusercontent.com/peviitor-scrapers/inviitor-crawler/main/.github/workflows/crawler-run.yml"
 
 
 # --- load_existing_index ----------------------------------------------------

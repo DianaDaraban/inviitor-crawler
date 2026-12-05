@@ -30,7 +30,7 @@ Stare: **doar local**, nepublicat. Nu exista repo GitHub, nu s-a facut push.
 4. Codul `inviitor-ro-nodejs-scraper` (de portat).
 5. Mod "multe firme" in `main.py` (template-ul e pe o singura firma, din `config/company.json`).
 6. Limitele de rate si termenii CUIScan/CUIFirma pentru volume mari (de verificat).
-7. Decizie `scraperFile`: numele vechi `konig-python-scraper` (ramas doar ca sa migram documentele vechi); flota pune URL-ul workflow-ului.
+7. Decizie `scraperFile`: numele vechi `konig-python-scraper` (ramas doar ca sa migram documentele vechi); flota pune URL-ul raw al yml-ului din repo.
 
 ## Reguli pana la publicare
 
@@ -163,7 +163,7 @@ Joburile disparute de pe site nu sunt sterse de inviitor-crawler.
 ## Curatare la radacina (2026-12-03, issue-urile QA #7-#19 ale lui ale23yfm)
 
 Un singur modul, `scraper/cleaning.py`, folosit de `go_live.clean_job` (inainte de publicare) si de `jobs.confirm_ad` (cand se accepta o pagina ca anunt):
-- **scraperFile** (#7) = linkul workflow-ului (`https://github.com/peviitor-scrapers/inviitor-crawler/actions/workflows/crawler-run.yml`), ca la toate scraperele din flota. Numele vechi `konig-python-scraper` ramane recunoscut ca „al nostru" si e migrat de `reconcile`; documentele deja create se repara cu `python -m scraper.go_live --state ... --ledger ... --repair-companies`.
+- **scraperFile** (#7) = linkul RAW al yml-ului din repo (`https://raw.githubusercontent.com/peviitor-scrapers/inviitor-crawler/main/.github/workflows/crawler-run.yml`), nu linkul de repo / Actions (corectat dupa Diana; vechiul link ramane recunoscut ca al nostru si e migrat), ca la toate scraperele din flota. Numele vechi `konig-python-scraper` ramane recunoscut ca „al nostru" si e migrat de `reconcile`; documentele deja create se repara cu `python -m scraper.go_live --state ... --ledger ... --repair-companies`.
 - **Titlu** (#17, #18, #19, #14): entitati HTML decodate (`F&amp;A` -> `F&A`), butoane lipite scoase („Aplica ->", „View role", „Vezi detalii"), salariul scos din titlu si pus in campul `salary` (`2250 EUR net`), workmode scos din titlu si pus in `workmode`, „Location: Cluj / Bihor County" taiat din titlu si pus in `location`, emoji decorative scoase. Salariul se citeste si de pe pagina anuntului (langa „salariu").
 - **Nu e job** (#8, #10, #11, #12, #14, #16, #13): titlu = data, pret, antet „N locuri de munca gasite pentru ...", produs/specificatie, apartament, articol de blog, oferta de excursie; URL in `/products/`, `/blog/` etc.; pagina cu date structurate Product/Article/RealEstateListing sau cuvinte de magazin/blog/imobiliare. `confirm_ad` cere acum cel putin un cuvant „tare" de anunt (responsabilitati, cerinte, oferim, salariu...), nu doar „aplica"/„experienta".
 - **Nu e in Romania** (#9, #15): tara/oras strain in titlu („pentru Olanda", „..., Franta"), in locatie sau in calea URL (`/locuri_de_munca/olanda/`), „work and travel", J-1, au pair.

@@ -159,7 +159,7 @@ def test_doc_for_cif_ok_and_padded():
     assert out.status == src.OK
     assert out.doc["id"] == "01559737"
     assert out.doc["existingJobsCount"] == [2]
-    assert out.doc["scraperFile"] == "https://github.com/peviitor-scrapers/inviitor-crawler/actions/workflows/crawler-run.yml"
+    assert out.doc["scraperFile"] == "https://raw.githubusercontent.com/peviitor-scrapers/inviitor-crawler/main/.github/workflows/crawler-run.yml"
 
 
 def test_doc_for_cif_outage_is_unavailable_and_writes_nothing():
