@@ -455,7 +455,7 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
     led = Path(ledger) if ledger else st
     led.mkdir(parents=True, exist_ok=True)
     pub_path, log_path = led / "publish_state.json", led / "publish_log.jsonl"
-    published: dict[str, list[str]] = _load(pub_path, {})
+    published: dict[str, list[str]] = {c: list(dict.fromkeys(us)) for c, us in _load(pub_path, {}).items()}   # one entry per job (older runs left repeats)
     comp_path = led / "companies_state.json"
     comp_done: set[str] = set(_load(comp_path, []))
     sw = safety.switches(env)
@@ -505,7 +505,13 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
                                                        for (c, u), (sc, why) in sorted(quarantined.items(), key=lambda kv: kv[1][0])[:300]]})
 
     def remove_job(cif: str, url: str, reason: str) -> None:
-        """Delete one job from peViitor after keeping its payload (restore.py can put it back)."""
+        """Delete one job from peViitor after keeping its payload (restore.py can put it back).
+        A URL is one job: when another firm's ledger list still holds it (sister companies share one careers site), it is not
+        deleted for this firm, only dropped from this firm's list; the last holder to let go deletes it."""
+        holders = [c for c, us in published.items() if c != cif and url in us]
+        if holders:
+            note(cif=cif, action="shared-kept", url=url, also=sorted(holders)[:3], why=reason)
+            return
         safety.archive_deleted(archive_path, run_id, reason, cif, url, payloads.get(url) or raws.get((cif, url)))
         delete(url)
         payloads.pop(url, None)
