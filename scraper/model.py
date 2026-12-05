@@ -152,17 +152,48 @@ def best_city(parts: list[str]) -> str:
     return ""
 
 
-def parse_anofm(data: dict) -> list[dict]:
-    """ANOFM response rows -> raw jobs (url, title, city via `best_city`, expiry)."""
+_ANOFM_WORKMODE = (("hibrid", "hybrid"), ("telemunc", "remote"), ("distan", "remote"), ("domiciliu", "remote"), ("sediu", "on-site"))
+
+
+def _anofm_salary(row: dict) -> str | None:
+    """'5000-7000 RON net' / '4325 RON brut' from the ANOFM minimum / maximum salary (None when the ad states none)."""
+    try:
+        lo, hi = float(row.get("minimum_salary") or 0), float(row.get("maximum_salary") or 0)
+    except (TypeError, ValueError):
+        return None
+    if not 0 < lo <= 200000:
+        return None
+    hi = hi if lo <= hi <= 200000 else lo
+    amount = f"{lo:.0f}" if hi == lo else f"{lo:.0f}-{hi:.0f}"
+    kind = {"gross": " brut", "net": " net"}.get(str(row.get("salary_type") or "").lower(), "")
+    return f"{amount} RON{kind}"
+
+
+def parse_anofm(data: dict, today=None) -> list[dict]:
+    """ANOFM response rows -> raw jobs (url, title, city via `best_city`, expiry, salary, work mode). An ad whose expiry
+    date has passed is not a vacancy any more: it is left out."""
     out = []
+    today = (today or datetime.now(timezone.utc).date()).isoformat()
     for row in (data or {}).get("rows") or []:
+        expiry = str(row.get("job_expiry_date") or "")[:10]
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", expiry) and expiry < today:
+            continue
         parts = [p.strip() for p in (row.get("address_locality_name") or "").split(">")]
         location = best_city(parts)
         job_id = row.get("id")
         if not job_id or not row.get("occupation"):
             continue
-        out.append({"url": f"https://mediere.anofm.ro/app/module/mediere/job/{job_id}",
-                    "title": row["occupation"], "location": [location] if location else None})
+        job = {"url": f"https://mediere.anofm.ro/app/module/mediere/job/{job_id}",
+               "title": row["occupation"], "location": [location] if location else None}
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", expiry):
+            job["expirationdate"] = f"{expiry}T23:59:59.000Z"
+        if _anofm_salary(row):
+            job["salary"] = _anofm_salary(row)
+        regime = _fold(str(row.get("work_regime_name") or ""))
+        mode = next((w for k, w in _ANOFM_WORKMODE if k in regime), None)
+        if mode:
+            job["workmode"] = mode
+        out.append(job)
     return out
 
 

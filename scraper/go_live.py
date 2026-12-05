@@ -37,7 +37,7 @@ from urllib.parse import urlparse
 import requests
 
 from . import anaf_batch, api, cleaning, exclusions, fetch, jobscore, model, safety
-from .company_doc import LEGACY_SCRAPER_FILES, build_company_doc, meets_conditions
+from .company_doc import LEGACY_SCRAPER_FILES, SCRAPER_FILE, build_company_doc, meets_conditions
 from .validate import validate_job
 
 log = logging.getLogger("scraper.go_live")
@@ -404,7 +404,9 @@ def repair_companies(ledger: str | Path, *, fetch=fetch_company, anaf=None, put_
             continue
         owner = live.get("scraperFile") if live else None
         owner = owner[0] if isinstance(owner, list) and owner else owner
-        if str(owner or "").strip() in LEGACY_SCRAPER_FILES:
+        owner = str(owner or "").strip()
+        entity = bool(live) and any(re.search(r"&[#\w]+;", str(live.get(k) or "")) for k in ("company", "brand"))
+        if owner in LEGACY_SCRAPER_FILES or (owner == SCRAPER_FILE and entity):   # ours, still with the old name / a "&amp;" in the name
             mine.append((cif, live))
         sleep(PAUSE / 4)
     stats["mine"] = len(mine)
@@ -463,6 +465,7 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
     history = safety.load_json(led / "firm_history.json", {})
     payloads = safety.load_json(led / "payloads.json", {})
     liveness = safety.load_json(led / "liveness.json", {})
+    refreshed = safety.load_json(led / "refreshed.json", {})     # url -> filter version it was last re-sent under (no endless re-sends)
     archive_path = led / "deleted_jobs.jsonl"
     excl = exclusions.load(led / "exclusions.json")  # "scoate firma" / "scoate jobul": never sent again, deleted if live
     jobs_by_cif = {c: kept for c, js in jobs_by_cif.items() if exclusions.norm_cif(c) not in excl["firms"]
@@ -494,6 +497,7 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
         safety.save_json(led / "firm_history.json", history)
         safety.save_json(led / "payloads.json", payloads)
         safety.save_json(led / "liveness.json", liveness)
+        safety.save_json(led / "refreshed.json", refreshed)
         safety.save_json(led / "alerts.json", alerts)
         safety.save_json(led / "quarantine.json", {"run_id": run_id, "gate": gate, "threshold": [jobscore.REJECT_BELOW, jobscore.PUBLISH_AT],
                                                    "count": len(quarantined), "sample": [
@@ -585,7 +589,8 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
             note(cif=cif, action="skip", reason=blocked[cif])
             continue
         try:
-            existing = {d.get("url") for d in query(cif)["docs"] if d.get("url")}
+            live_docs = {d.get("url"): d for d in query(cif)["docs"] if d.get("url")}
+            existing = set(live_docs)
         except Exception as exc:  # the API could not tell us: do not write for this firm
             stats["firms_skipped"] += 1
             note(cif=cif, action="skip", reason=f"query failed: {exc}")
@@ -626,7 +631,9 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
         anomaly = safety.classify(len(jobs), history.get(cif, []))
         if anomaly == "suspect_spike":  # 5x more than usual: probably a recipe that grabbed products or articles
             alert("suspect_spike", cif=cif, company=jobs[0]["company"], jobs=len(jobs), history=history.get(cif, []))
-        new = [j for j in jobs if (j["url"] not in existing or (refresh and j["url"] in mine_urls))
+        new = [j for j in jobs if (j["url"] not in existing or (refresh and j["url"] in mine_urls)
+                                   or (j["url"] in mine_urls and refreshed.get(j["url"]) != safety.FILTER_VERSION
+                                       and _drifted(j, live_docs.get(j["url"]))))
                and not (anomaly == "suspect_spike" and j["url"] not in mine_urls)]
         if check_live is not None and not preview and any(_is_anofm(j["url"]) and j["url"] not in existing for j in new):
             # "ANOFM ads are current by definition" is not true: ~1 in 5 of the pages was already gone (404) when it was published
@@ -675,6 +682,7 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
                 known.extend(j["url"] for j in chunk if j["url"] not in known)
                 for j in chunk:
                     payloads[j["url"]] = j
+                    refreshed[j["url"]] = safety.FILTER_VERSION
                 note(cif=cif, company=chunk[0]["company"], action="upload", jobs=len(chunk), urls=[j["url"] for j in chunk])
                 safety.save_json(pub_path, published)
                 sleep(PAUSE)
@@ -705,6 +713,20 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
     save_ledgers()
     note(action="summary", **stats)
     return stats
+
+
+def _norm_title(t) -> str:
+    return cleaning.fold(re.sub(r"\s+", " ", str(t or ""))).strip()
+
+
+def _drifted(job: dict, doc: dict | None) -> bool:
+    """The record peViitor shows differs from today's clean job in a field the search API exposes (title, work mode): an older,
+    worse title ("Descriere completa", "R&amp;D") or an ANOFM ad that now knows its work regime. Re-sent once per filter version."""
+    if not doc:
+        return False
+    if doc.get("title") and _norm_title(doc["title"]) != _norm_title(job["title"]):
+        return True
+    return bool(job.get("workmode")) and "workmode" in doc and str(doc.get("workmode") or "") != job["workmode"]
 
 
 def _is_anofm(url: str) -> bool:
