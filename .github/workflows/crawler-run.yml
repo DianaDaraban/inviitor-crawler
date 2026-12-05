@@ -121,18 +121,27 @@ jobs:
           CRAWLER_PAUSE_DELETE: ${{ vars.CRAWLER_PAUSE_DELETE }}
           CRAWLER_PUBLISH: ${{ vars.CRAWLER_PUBLISH }}
           CRAWLER_QUALITY_GATE: ${{ vars.CRAWLER_QUALITY_GATE }}   # empty/reject (default) or strict: see CRAWLER.md
-          CRAWLER_SANDBOX: ${{ vars.CRAWLER_SANDBOX }}                # true: read peViitor, never write (private copy)
+          # a fork / copy of this repository only reads (its ledger would not be the official one): scraper/go_live.py also enforces it
+          CRAWLER_SANDBOX: ${{ github.repository != 'peviitor-scrapers/inviitor-crawler' && 'true' || vars.CRAWLER_SANDBOX }}   # true: read peViitor, never write
         run: |
           url="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
           git clone -q --depth 1 --branch publish-state "$url" pub_repo 2>/dev/null || { mkdir pub_repo; git -C pub_repo init -q -b publish-state; git -C pub_repo remote add origin "$url"; }
           canary="${{ inputs.canary }}"
           max_upserts="${{ inputs.max_upserts }}"
           refresh=""; [ "${{ inputs.refresh }}" = "true" ] && refresh="--refresh"
-          python -m scraper.go_live --state state_repo --ledger pub_repo ${canary:+--canary "$canary"} ${max_upserts:+--max-upserts "$max_upserts"} $refresh
-          cd pub_repo
-          git config user.name "crawler-bot"; git config user.email "crawler-bot@users.noreply.github.com"
-          git add -A
-          git diff --cached --quiet || { git commit -q -m "publish $(date -u +%FT%TZ)"; for i in 1 2 3; do git push -q origin publish-state && break; git pull -q --rebase origin publish-state; done; }
+          # The ledger must reach the branch EVEN IF go_live fails half-way or the run is cancelled: jobs already sent to peViitor but
+          # missing from the ledger would look like another scraper's jobs on the next run (go_live also adopts such orphans).
+          save_ledger() {
+            ( cd pub_repo \
+              && git config user.name "crawler-bot" && git config user.email "crawler-bot@users.noreply.github.com" \
+              && git add -A \
+              && { git diff --cached --quiet || { git commit -q -m "publish $(date -u +%FT%TZ)"; for i in 1 2 3; do git push -q origin publish-state && break; git pull -q --rebase origin publish-state; done; }; } ) || true
+          }
+          trap 'save_ledger; exit 143' INT TERM
+          rc=0
+          python -m scraper.go_live --state state_repo --ledger pub_repo ${canary:+--canary "$canary"} ${max_upserts:+--max-upserts "$max_upserts"} $refresh || rc=$?
+          save_ledger
+          exit $rc
 
       - name: Alert issue
         # Opens (or adds a comment to) ONE issue labelled crawler-alert when the publish run stopped something for safety.

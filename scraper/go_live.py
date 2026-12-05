@@ -435,7 +435,7 @@ def repair_companies(ledger: str | Path, *, fetch=fetch_company, anaf=None, put_
 
 def run(state: str | Path, *, max_firms: int | None = None, preview: bool = False, jobs_file: str | None = None,
         blocked: dict[str, str] | None = None, ledger: str | Path | None = None, companies: bool = True, query=existing_jobs, upload=api.upsert_jobs,
-        exists=company_exists, anaf=None, put_company=api.upsert_company, sleep=time.sleep,
+        exists=company_exists, owner_doc=None, anaf=None, put_company=api.upsert_company, sleep=time.sleep,
         purge: bool = False, refresh: bool = False, delete=api.delete_job_by_url,
         firm_rows: dict | None = None, check_live=None, env=None, run_id: str | None = None, caps: dict | None = None,
         canary: int | None = None, gate: str = "reject") -> dict:
@@ -466,6 +466,8 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
     payloads = safety.load_json(led / "payloads.json", {})
     liveness = safety.load_json(led / "liveness.json", {})
     refreshed = safety.load_json(led / "refreshed.json", {})     # url -> filter version it was last re-sent under (no endless re-sends)
+    pending_path = led / "pending_uploads.json"                  # write-ahead: cif -> urls about to be sent (adopted if a crash lost the ledger)
+    pending: dict[str, list[str]] = {c: list(us) for c, us in safety.load_json(pending_path, {}).items()}
     archive_path = led / "deleted_jobs.jsonl"
     excl = exclusions.load(led / "exclusions.json")  # "scoate firma" / "scoate jobul": never sent again, deleted if live
     jobs_by_cif = {c: kept for c, js in jobs_by_cif.items() if exclusions.norm_cif(c) not in excl["firms"]
@@ -586,6 +588,7 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
         if todo and not preview:
             safety.save_json(pub_path, published)
 
+    failed_in_a_row = 0
     pre = {"checked": {"anofm": 0, "site": 0}, "dead": {"anofm": 0, "site": 0}, "off": {"anofm": False, "site": False},
            "ok": set()}                                                       # applicability checks of NEW jobs in this run (ATS excluded: they have their own feed)
     for cif, jobs in sorted(jobs_by_cif.items()):
@@ -603,6 +606,32 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
             note(cif=cif, action="skip", reason=f"query failed: {exc}")
             continue
         foreign = existing - set(published.get(cif, []))
+        if foreign:
+            # jobs live on peViitor that the ledger does not know are not always "another scraper's": a run that crashed / was cancelled /
+            # lost its ledger leaves OUR jobs behind. Evidence of ours: (1) we wrote down that we were about to send them, (2) the company
+            # document is ours and the URL is in this firm's scrape. Those are adopted; anything else keeps the firm skipped.
+            adopt = foreign & set(pending.get(cif, []))
+            if foreign - adopt and owner_doc is not None:
+                try:
+                    doc = owner_doc(cif)
+                except Exception:
+                    doc = None
+                if _doc_is_ours(doc):
+                    adopt |= (foreign - adopt) & {j["url"] for j in jobs}
+            if adopt:
+                foreign -= adopt
+                note(cif=cif, action="adopted", jobs=len(adopt), urls=sorted(adopt)[:20])
+                stats["jobs_adopted"] = stats.get("jobs_adopted", 0) + len(adopt)
+                if not preview:
+                    known = published.setdefault(cif, [])
+                    known.extend(u for u in sorted(adopt) if u not in known)
+                    for j in jobs:
+                        if j["url"] in adopt:
+                            payloads.setdefault(j["url"], j)
+                    safety.save_json(pub_path, published)
+        if pending.get(cif) and not preview:
+            pending.pop(cif, None)                                  # live ones were adopted above, the rest never reached peViitor
+            safety.save_json(pending_path, pending)
         if foreign:
             stats["firms_skipped"] += 1
             note(cif=cif, action="skip", reason=f"peViitor already has {len(foreign)} job(s) of another scraper")
@@ -681,22 +710,42 @@ def run(state: str | Path, *, max_firms: int | None = None, preview: bool = Fals
         if not preview and stats["jobs_sent"] + len(new) > caps["upserts"]:
             alert("cap_upserts", cap=caps["upserts"], sent=stats["jobs_sent"])
             break
+        sent_now = 0
         if preview:
             note(cif=cif, action="preview", jobs=len(new))
+            sent_now = len(new)
         else:
-            for i in range(0, len(new), BATCH):
-                chunk = new[i:i + BATCH]
-                upload(chunk)
-                known = published.setdefault(cif, [])
-                known.extend(j["url"] for j in chunk if j["url"] not in known)
-                for j in chunk:
-                    payloads[j["url"]] = j
-                    refreshed[j["url"]] = safety.FILTER_VERSION
-                note(cif=cif, company=chunk[0]["company"], action="upload", jobs=len(chunk), urls=[j["url"] for j in chunk])
-                safety.save_json(pub_path, published)
-                sleep(PAUSE)
+            try:
+                for i in range(0, len(new), BATCH):
+                    chunk = new[i:i + BATCH]
+                    pending.setdefault(cif, []).extend(j["url"] for j in chunk)   # write-ahead: written BEFORE the send
+                    safety.save_json(pending_path, pending)
+                    upload(chunk)
+                    known = published.setdefault(cif, [])
+                    known.extend(j["url"] for j in chunk if j["url"] not in known)
+                    for j in chunk:
+                        payloads[j["url"]] = j
+                        refreshed[j["url"]] = safety.FILTER_VERSION
+                    note(cif=cif, company=chunk[0]["company"], action="upload", jobs=len(chunk), urls=[j["url"] for j in chunk])
+                    sent_now += len(chunk)
+                    pending.pop(cif, None)
+                    safety.save_json(pub_path, published)
+                    safety.save_json(pending_path, pending)
+                    sleep(PAUSE)
+                failed_in_a_row = 0
+            except Exception as exc:     # one firm's failed upload must not end the run: what already went is in the ledger, the rest follows next run
+                failed_in_a_row += 1
+                stats["firms_failed"] = stats.get("firms_failed", 0) + 1
+                alert("upload_failed", cif=cif, company=jobs[0]["company"], sent=sent_now, error=str(exc)[:200])
+                if sent_now:
+                    stats["jobs_sent"] += sent_now
+                    stats["firms_published"] += 1
+                if failed_in_a_row >= safety.MAX_FAILED_FIRMS_IN_A_ROW:
+                    alert("upload_api_down", cif="*", failed_firms=failed_in_a_row)
+                    break
+                continue
         stats["firms_published"] += 1
-        stats["jobs_sent"] += len(new)
+        stats["jobs_sent"] += sent_now
         if not mine_urls:
             stats["firms_new"] += 1
         sleep(PAUSE / 2)
@@ -736,6 +785,15 @@ def _drifted(job: dict, doc: dict | None) -> bool:
     if doc.get("title") and _norm_title(doc["title"]) != _norm_title(job["title"]):
         return True
     return bool(job.get("workmode")) and "workmode" in doc and str(doc.get("workmode") or "") != job["workmode"]
+
+
+def _doc_is_ours(doc: dict | None) -> bool:
+    """The company document carries inviitor-crawler's own scraperFile (current or legacy), and nobody else's."""
+    if not doc:
+        return False
+    sf = doc.get("scraperFile")
+    vals = {str(x) for x in (sf if isinstance(sf, list) else [sf]) if x}
+    return bool(vals) and vals <= ({SCRAPER_FILE} | set(LEGACY_SCRAPER_FILES))
 
 
 def _is_anofm(url: str) -> bool:
@@ -880,6 +938,10 @@ def main(argv: list[str] | None = None) -> int:
     if fetch.sandbox():
         args.preview = True  # sandbox: read peViitor, never write to it
         logging.getLogger("scraper.go_live").warning("CRAWLER_SANDBOX is on: forcing --preview, no writes to peViitor")
+    if not safety.writes_allowed(os.environ.get("GITHUB_REPOSITORY")):
+        args.preview = True  # a fork / copy has its own ledger: whatever it wrote would be unknown to the official one
+        logging.getLogger("scraper.go_live").warning("run inside %s, not %s: forcing --preview, no writes to peViitor",
+                                                     os.environ.get("GITHUB_REPOSITORY"), safety.OFFICIAL_REPO)
     if args.repair_companies:
         print(json.dumps(repair_companies(args.ledger or args.state, preview=args.preview)), flush=True)
         return 0
@@ -893,7 +955,7 @@ def main(argv: list[str] | None = None) -> int:
         check_live = Net(interval=2.0, retries=1, respect_robots=False).status
     caps = {k: v for k, v in (("upserts", args.max_upserts), ("new_firms", args.max_new_firms)) if v is not None}
     stats = run(args.state, max_firms=args.max_firms, preview=args.preview, jobs_file=args.jobs, ledger=args.ledger,
-                 companies=not args.no_companies, purge=not args.no_purge, refresh=args.refresh,
+                 companies=not args.no_companies, purge=not args.no_purge, refresh=args.refresh, owner_doc=fetch_company,
                  firm_rows=firm_rows, check_live=check_live, caps=caps, canary=args.canary, gate=args.quality_gate)
     print(json.dumps(stats), flush=True)
     return 0

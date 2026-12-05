@@ -35,6 +35,8 @@ MAX_ANOFM_PRECHECKS = 120             # dead-link checks of NEW ANOFM ads per ru
 MAX_ANOFM_RECHECKS = 120              # re-checks of already published ANOFM ads per run (404/410 seen twice, 24 h apart: closed)
 ANOFM_MASS_404_SHARE = 0.6            # more than this share of 20+ checks dead in one run: ANOFM itself is broken, decide nothing
 MASS_404_SHARE = ANOFM_MASS_404_SHARE
+OFFICIAL_REPO = "peviitor-scrapers/inviitor-crawler"   # only runs of THIS repository write to peViitor: forks and copies only read
+MAX_FAILED_FIRMS_IN_A_ROW = 5        # uploads that fail for this many firms in a row: the API is down, stop sending for this run
 MAX_SITE_PRECHECKS = 120              # same for NEW jobs on a firm's own site (every non-ATS, non-ANOFM host): a 404/410 or a 'position filled' page is not sent
 MAX_SITE_RECHECKS = 120               # re-checks of published jobs on own sites per run (two strikes 24 h apart close them)
 ATS_METHODS = {"greenhouse", "lever", "lever_eu", "workable", "recruitee", "smartrecruiters", "personio", "workday", "ashby"}
@@ -144,3 +146,9 @@ def read_archive(path: Path) -> list[dict]:
             except ValueError:
                 continue
     return rows
+
+
+def writes_allowed(repo: str | None) -> bool:
+    """False for a run inside a fork / copy of the repository (GITHUB_REPOSITORY is set by Actions): it has its own ledger, so whatever
+    it wrote to peViitor would be unknown to the official ledger (orphans). No variable: a fork can not switch this on by mistake."""
+    return not repo or repo.strip().lower() == OFFICIAL_REPO.lower()
