@@ -18,7 +18,7 @@ FIXTURE = Path(__file__).parent / "fixtures" / "qa" / "rows.jsonl"
 def loaded():
     rows = [json.loads(x) for x in FIXTURE.read_text(encoding="utf-8").splitlines() if x.strip()]
     rejected, reasons = set(), {}
-    by = go_live.load_jobs(FIXTURE, rejected, reasons)
+    by = go_live.load_jobs(FIXTURE, rejected, reasons, require_city=False)   # these tests are about titles; the city rule has its own tests
     kept = [j for js in by.values() for j in js]
     return rows, kept, reasons
 

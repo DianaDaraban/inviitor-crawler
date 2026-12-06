@@ -153,6 +153,9 @@ def crawl(ctx: FirmCtx, max_careers: int = 4, max_second_level: int = 3) -> None
 
 # ---------- layers: each returns (label, legacy_jobs) or None when it does not apply ----------
 
+RECIPE_MAX_FAIL_SHARE = 0.30     # more than this share of the sampled URLs failing the ad proof: the recipe is dropped and the firm flagged
+
+
 def run_link_recipe(ctx: FirmCtx, r: dict) -> list[dict]:
     """Walk the recipe's careers pages (all list pages, if paginated), collect ad links by the recipe regex, build the
     jobs. Titles come from the link text when it looks like a title, else from the ad page. Sampled ads must still
@@ -182,8 +185,8 @@ def run_link_recipe(ctx: FirmCtx, r: dict) -> list[dict]:
     if not links:
         return []
     urls = list(links)
-    step = max(1, len(urls) // 3)
-    probe = urls[::step][:3]
+    step = max(1, len(urls) // 5)
+    probe = urls[::step][:5]
     confirmed = {}
     for u in probe:
         try:
@@ -192,7 +195,7 @@ def run_link_recipe(ctx: FirmCtx, r: dict) -> list[dict]:
             raise
         except Exception:  # noqa: BLE001
             confirmed[u] = None
-    if len(probe) >= 2 and sum(1 for v in confirmed.values() if v) < 2:
+    if len(probe) >= 2 and sum(1 for v in confirmed.values() if not v) / len(probe) > RECIPE_MAX_FAIL_SHARE:   # QA_RULES 1.5
         ctx.flags.append("recipe_drift")
         return []
     jobs, fetched = [], 0

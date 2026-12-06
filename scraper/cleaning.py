@@ -130,6 +130,7 @@ def _tidy(s: str) -> str:
     return s
 
 
+_TRAILING_ID = re.compile(r"[\s,\-\u2013|]*(?:[(\[]\s*)?(?:\b(?:cod|id|ref|referinta|nr)\b\.?\s*[:#]?\s*(?=[a-z0-9\-_/]*\d)[a-z0-9][a-z0-9\-_/]{2,}|#\d{3,})\s*[)\]]?\s*$", re.I)
 _TRAILING_DATE = re.compile(r"[\s,\-\u2013|]*\b\d{1,2}\s*[./-]\s*\d{1,2}\s*[./-]\s*(?:20)?\d{2}\s*$")
 
 
@@ -177,6 +178,7 @@ def clean_title(raw) -> Cleaned:
         m = _WM_FIND.search(s)
         if m:
             out.workmode = _wm(m.group(1))
+    s = _TRAILING_ID.sub("", s).strip() if re.search(r"[a-zA-Z]{3,}", _TRAILING_ID.sub("", s)) else s   # "(cod: 1234)", "Ref. AB-77", "#4411"
     trimmed = _TRAILING_DATE.sub("", s).strip()
     if re.search(r"[a-zA-Z]{3,}", trimmed):                  # "Cofetar Carrefour Unirii, Bucuresti 03-12-2026": the posting date is not part of the title
         s = trimmed
@@ -309,9 +311,12 @@ _FOREIGN_CITIES = ("berlin|munchen|munich|hamburg|frankfurt|amsterdam|rotterdam|
                    "torino|viena|vienna|bruxelles|brussels|zurich|geneva|praga|prague|budapesta|budapest|varsovia|warsaw|stockholm|"
                    "istanbul|ankara|oslo|copenhaga|copenhagen|dublin|lisabona|lisbon|atena|athens|belgrad|zagreb|chisinau|tel aviv|new york|"
                    "los angeles|chicago|miami|toronto|vancouver|sydney|melbourne")
+# a country at the END of the title ("Consultant vanzari piata Germania") is a market word, not proof that the work is abroad: when the posting
+# names a Romanian city it is ignored (QA_RULES 3.2); explicit "work abroad" phrases below are not
+_MARKET_WORD = re.compile(r"\b(?:piata|pietei|piete|market|markets|clienti|customers|clients|portofoliu|zona)\b")
+_ABROAD_TRAILING = re.compile(rf"(?:^|[\s\-–—|,(])(?:{_COUNTRIES})\s*[)]?\s*$")
 _ABROAD = re.compile(
     rf"\b(?:pentru|in|la|catre|spre|for|to|at|abroad)\s+(?:{_COUNTRIES}|{_FOREIGN_CITIES})\b|"
-    rf"(?:^|[\s\-–—|,(])(?:{_COUNTRIES})\s*[)]?\s*$|"
     rf"\b(?:{_US_STATES})\b.*\b(?:joburi|jobs|work|lodge|resort|park|summer|travel)\b|\b(?:joburi|jobs|work)\b.*\b(?:{_US_STATES})\b|"
     r"\bwork\s+(?:and|&)\s+travel\b|\bj-?1\b|\bau\s+pair\b|\bsezonier\w*\s+(?:in|la)\s+(?:strainatate|strainatatea)\b|\bstrainatate\b|\bin\s+afara\s+tarii\b")
 _ROMANIA_WORDS = re.compile(r"\bromania\b")
@@ -323,10 +328,15 @@ _FRENCH_AD = re.compile(r"\b[fh]\s*/\s*[hf]\b|\(\s*cd[id]\s*\)|\b(?:technicien|i
 _GERMAN_AD = re.compile(r"\(\s*(?:m\s*/\s*w|w\s*/\s*m)\s*/\s*[dx]\s*\)|\(\s*m\s*/\s*w\s*\)")
 
 
-def foreign_reason(title: str, locations: list[str] | None = None) -> str | None:
-    """Reason when the job is not in Romania (country / foreign city in the title or in a raw location), else None."""
+def foreign_reason(title: str, locations: list[str] | None = None, romanian_city: bool = False) -> str | None:
+    """Reason when the job is not in Romania (country / foreign city in the title or in a raw location), else None.
+    ``romanian_city``: the posting itself names a Romanian city. A country at the end of the title is then a market ("Consultant vanzari piata
+    Germania", QA_RULES 3.2) and no longer refuses the job; brackets / dashes ("Zidar (Olanda)"), explicit work-abroad phrases, German / French ad tags
+    and foreign locations still do: placement agencies list a Romanian office city for work abroad."""
     f = fold(title)
     if _ABROAD.search(f):
+        return "job abroad (country/city in title)"
+    if _ABROAD_TRAILING.search(f) and not (romanian_city and _MARKET_WORD.search(f)):
         return "job abroad (country/city in title)"
     if _ABROAD_MARKED.search(f):
         return "job abroad (country in brackets / dashes in the title)"

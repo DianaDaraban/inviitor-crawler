@@ -29,3 +29,7 @@ should not fail a run. Add a test per new fallback level.
 ## License
 
 By contributing, you agree that your contributions will be licensed under the MIT License.
+
+## Filtre si extragere
+
+Citește [`QA_RULES.md`](QA_RULES.md) înainte să schimbi filtre, recipe-uri, extragere sau upload. Fiecare regulă are un test de regresie; o schimbare de filtru fără test nu se acceptă.

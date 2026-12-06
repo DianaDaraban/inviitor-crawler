@@ -156,7 +156,7 @@ Din 2026-11-29 inviitor-crawler scrie joburile in peViitor (nu mai e doar dry-ru
 - Evidenta: branch-ul `publish-state` (publish_state.json = ce s-a publicat, publish_log.jsonl = fiecare trimitere).
 - Oprire: variabila de repo `CRAWLER_PUBLISH=false` (opreste doar publicarea) sau `CRAWLER_PAUSE=true` (opreste tot).
 - Documente de companie (decizia lui Mihai, 2026-11-29): inviitor-crawler creeaza si compania, ca din companie sa se ajunga la joburile ei (legatura = CIF: `company.id` = `job.cif`). Compania se face din cautarea lui inviitor-crawler: ANAF (nume, adresa, status) + site-ul gasit; una care exista deja in peViitor (GET /v1/company/?cif=) nu se suprascrie niciodata; firma inactiva sau cu document invalid nu se scrie (nici joburile ei). Oprire: `--no-companies`.
-Joburile disparute de pe site nu sunt sterse de inviitor-crawler.
+Joburile disparute de pe site sunt inchise de go_live (`_close_vanished`), dar doar cu dovada: raspuns sanatos de la ATS sau link mort vazut de doua ori la 24 h; la fel joburile pe care filtrele curente le resping (epurare, cu plafon de 10%). Regulile de calitate: `QA_RULES.md`.
 - Neacoperit: titlurile ALL UPPER (49%, decizie pendinte cu Ale) raman cum sunt pe site.
 
 
@@ -260,3 +260,11 @@ Scurgeri gasite si inchise: anunturi in strainatate cu destinatia in paranteza (
 Ramase: Covebo, Eurolife Consulting si Intermann Work plaseaza oameni in Olanda / Europa / Franta (verificat pe site-urile lor), dar nimic din titlu sau URL nu o arata pe fiecare rand; se scot cu `[scoate-firma] <CIF>`. Mai ramas: titluri de articole cu nume de persoana ("... - Medicover Heartbeat"), titluri-sectiune ("Raftul cu experiente", "Figura profesional").
 
 Plafon nou: o firma trimite cel mult 100 de joburi noi pe rulare (`MAX_JOBS_PER_FIRM_PER_RUN`, alerta `firm_batch_capped`), restul vine la rulările urmatoare. Inainte, o firma noua cu 400 de joburi plauzibile le trimitea pe toate intr-o rulare.
+
+## Reguli QA aplicate in cod (2026-12-06, dupa `QA_RULES.md`)
+
+- **Locatie (2.4-2.5):** un job cu doar „Romania” primeste orasul din titlu (`(Suceava)`, `, Deva`, `- Pitesti` fara alta dovada; coada titlului sau slug-ul URL doar pentru orase mari sau cand firma arata tiparul, 3+ locuri diferite). Ce ramane fara oras si nu e remote se respinge cu `NO_CITY` si apare numarat in raportul pe motive.
+- **Titlu in alta tara (3.2-3.3):** „Consultant vanzari piata Germania” cu oras romanesc se pastreaza; fara oras romanesc se respinge. Destinatia in paranteze (`Zidar (Olanda)`), „pentru Olanda”, etichetele (m/w/d) si F/H raman respinse chiar cu oras de birou romanesc: agentiile de plasare listeaza un oras romanesc pentru munca in afara.
+- **Titlu curat (4):** `cod: 1234`, `Ref. AB-77`, `#4411`, datele de la coada se scot din titlu.
+- **Recipe (1.4-1.5):** un recipe invatat e verificat pe un esantion de pana la 5 URL-uri; daca mai mult de 30% nu trec proba de anunt, recipe-ul se arunca si firma primeste `recipe_drift`.
+- **Joburi stocate (6):** `load_jobs` aplica filtrele curente la fiecare rulare pe tot `out/jobs.jsonl`; ce nu mai trece se inchide la publicare.

@@ -338,3 +338,33 @@ def city_from_title(title: str) -> str:
             if city:
                 return city
     return ""
+
+
+_EXPLICIT_CITY = re.compile(r"[(\[]\s*([^()\[\]]{3,40}?)\s*[)\]]\s*$|[,\u2013\u2014|]\s*([^,\u2013\u2014|]{3,40}?)\s*$|\s-\s([^-]{3,40}?)\s*$")
+
+
+def explicit_city_from_title(title: str) -> str:
+    """A city the title names on purpose: "Agent vanzari (Suceava)", "Operator depozit, Deva", "Sofer - Pitesti". Safe without
+    other evidence because the author marked it as the place (QA_RULES 2.4)."""
+    m = _EXPLICIT_CITY.search(str(title or "").strip())
+    if not m:
+        return ""
+    cand = next(g for g in m.groups() if g).strip(" .;:")
+    return best_city([cand]) if cand and cand[0].isupper() else ""
+
+
+def city_from_slug(url: str) -> str:
+    """The city a URL slug ends with (".../asistent-vanzari-jysk-borsa", ".../operator-depozit-deva-12345"), or ''."""
+    from urllib.parse import urlsplit
+    seg = urlsplit(str(url or "")).path.rstrip("/").rsplit("/", 1)[-1]
+    words = [w for w in re.split(r"[-_]+", seg) if w]
+    while words and re.fullmatch(r"\d+|[a-f0-9]{8,}", words[-1], re.I):
+        words.pop()
+    cased = [w.capitalize() for w in words]
+    for n in (2, 1):                                       # "cluj-napoca" is one city, "vanzari-deva" is a word and a city
+        if len(cased) > n:
+            for joiner in ("-", " "):
+                city = best_city([joiner.join(cased[-n:])])
+                if city and len(city) >= 3:
+                    return city
+    return ""

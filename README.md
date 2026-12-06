@@ -1,19 +1,19 @@
 <h1 align="center">inviitor-crawler</h1>
 
 <p align="center">
-  Scraper local, <b>dry-run</b>, pentru joburile firmelor din România — construit pentru
-  <a href="https://inviitor.ro">inviitor.ro</a>.<br>
+  Crawler de joburi pentru firmele din România — construit pentru
+  <a href="https://peviitor.ro">peViitor.ro</a>.<br>
   Pornește de la o firmă (CIF), îi găsește site-ul și anunțurile, fiecare cu linkul ei, apoi completează cu surse publice.
 </p>
 
 <p align="center">
   <img alt="teste" src="https://img.shields.io/badge/teste-536%20trec-brightgreen">
   <img alt="python" src="https://img.shields.io/badge/python-3-blue">
-  <img alt="mod" src="https://img.shields.io/badge/mod-dry--run-orange">
+  <img alt="mod" src="https://img.shields.io/badge/publicare-doar%20din%20repo--ul%20oficial-orange">
   <img alt="licență" src="https://img.shields.io/badge/licen%C8%9B%C4%83-MIT-lightgrey">
 </p>
 
-> **Nu scrie nimic în inviitor.ro (Solr/baza lor).** Scrierea e dezactivată (`confirm=False`) până există endpoint, autentificare și aprobarea asociației.
+> **Scrie în peViitor doar rularea din repo-ul oficial** (`TheTatu13/inviitor-crawler`, vezi `scraper/safety.py::OFFICIAL_REPO`); forkurile și copiile doar citesc (preview). Publică un job doar dacă are un URL cu **un post concret, real, în România** — regulile sunt în [`QA_RULES.md`](QA_RULES.md) și fiecare are test. Joburile dispărute sau respinse de filtre se închid (vezi `CRAWLER.md`); oprire de urgență: variabila `CRAWLER_PAUSE=true`.
 
 ---
 

@@ -123,7 +123,8 @@ def clean_job_why(raw: dict) -> tuple[dict | None, str]:
             return None, "FOREIGN_URL"                        # /locuri_de_munca/olanda/...: abroad
         if cleaning.decorated_offer(raw["title"]):
             return None, "DECORATED_OFFER"                    # promo / tour offer dressed up with emoji
-        if cleaning.foreign_reason(cleaning.unescape(raw["title"]), raw_locs) or cleaning.foreign_reason(cleaned.title):
+        ro_city = any(c and c != ROMANIA for c in (canonical_location(str(x)) for x in raw_locs))   # the posting names a Romanian city: the work is done here
+        if cleaning.foreign_reason(cleaning.unescape(raw["title"]), raw_locs, ro_city) or cleaning.foreign_reason(cleaned.title, None, ro_city):
             return None, "FOREIGN_TITLE"                      # a job abroad is not a peViitor (Romania) job
         locs: list[str] = []
         for loc in raw_locs:
@@ -191,11 +192,18 @@ def _owners(by_cif: dict[str, dict[str, dict]]) -> dict[str, str]:
 def _infer_locations(d: dict[str, dict]) -> int:
     """Jobs that only say "Romania" but whose title ends with a city ("... JYSK Borsa") get that city, when it is safe: the city is one of
     the big cities, or the firm shows the pattern (3+ different places at the end of its titles), so a generic word is not mistaken for a place."""
-    cand = {u: model.city_from_title(j["title"]) for u, j in d.items() if j.get("location") == [ROMANIA]}
-    cand = {u: c for u, c in cand.items() if c}
+    only_country = [u for u, j in d.items() if j.get("location") == [ROMANIA]]
+    done = 0
+    for u in only_country:                                   # the title names the city on purpose ("... (Suceava)", ", Deva"): no other evidence needed
+        c = canonical_location(model.explicit_city_from_title(d[u]["title"]))
+        if c and c != ROMANIA:
+            d[u]["location"] = [c]
+            done += 1
+    cand = {u: model.city_from_title(d[u]["title"]) or model.city_from_slug(u) for u in only_country if d[u]["location"] == [ROMANIA]}
+    cand = {u: canonical_location(c) for u, c in cand.items() if c}
+    cand = {u: c for u, c in cand.items() if c and c != ROMANIA}
     big = {u: c for u, c in cand.items() if c in model.ROMANIAN_CITIES}
     pattern = len(set(cand.values())) >= 3 and len(cand) >= 3
-    done = 0
     for u, c in (cand if pattern else big).items():
         d[u]["location"] = [c]
         done += 1
@@ -204,7 +212,7 @@ def _infer_locations(d: dict[str, dict]) -> int:
 
 def load_jobs(path: Path, rejected: set[tuple[str, str]] | None = None, reasons: dict | None = None, raws: dict | None = None,
               dups: dict | None = None, quarantined: dict | None = None, gate: str = "reject",
-              firm_info: dict | None = None) -> dict[str, list[dict]]:
+              firm_info: dict | None = None, require_city: bool = True) -> dict[str, list[dict]]:
     """Cleaned jobs grouped by CIF, one per URL. ``rejected`` (optional) collects the (cif, url) of every job the cleaning refused.
     ``dups`` collects {(cif, url): preferred url} for the same vacancy listed under several URLs (only the preferred one is kept).
     ``quarantined`` collects {(cif, url): (score, reasons)} for the borderline jobs; with ``gate="strict"`` they are also held back
@@ -239,6 +247,14 @@ def load_jobs(path: Path, rejected: set[tuple[str, str]] | None = None, reasons:
         by_cif.setdefault(job["cif"], {}).setdefault(job["url"], job)
     for fc, d in by_cif.items():
         _infer_locations(d)
+        for u, j in list(d.items()):                         # QA_RULES 2.5: the country alone is not a city; a remote job is the exception (no place to name)
+            if require_city and j.get("location") == [ROMANIA] and str(j.get("workmode") or "").lower() != "remote":
+                dropped += 1
+                if rejected is not None:
+                    rejected.add((fc, u))
+                if reasons is not None:
+                    reasons[(fc, u)] = "NO_CITY"
+                del d[u]
     for fc, d in by_cif.items():
         # a site where most pages were already refused as "not a job" (articles, products, offers) is not a vacancy list:
         # what is left of it is almost surely more of the same
