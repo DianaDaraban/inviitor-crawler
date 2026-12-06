@@ -1,0 +1,15 @@
+{
+  "careers_urls": [
+    "https://energo-power.ro/joburi/inginer-implementare",
+    "https://energo-power.ro/joburi/inginer-ofertare",
+    "https://energo-power.ro/joburi/project-manager"
+  ],
+  "ad_link_regex": "^https://[^/]+/en/joburi/[^/?#]+(?:\\?.*)?$",
+  "pagination": null,
+  "render": false,
+  "expected_min": 3,
+  "max_pages": 1,
+  "budget": 17,
+  "learned": "2026-12-06",
+  "source": "learned"
+}

@@ -1,0 +1,14 @@
+{
+  "careers_urls": [
+    "https://kellergeotehnica.ro/cariere/roluri",
+    "https://www.kellergeotehnica.ro/cariere/roluri"
+  ],
+  "ad_link_regex": "^https://[^/]+/cariere/roluri/[^/?#]+(?:\\?.*)?$",
+  "pagination": null,
+  "render": false,
+  "expected_min": 8,
+  "max_pages": 1,
+  "budget": 19,
+  "learned": "2026-12-06",
+  "source": "learned"
+}

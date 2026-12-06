@@ -1,0 +1,13 @@
+{
+  "careers_urls": [
+    "https://bearingpoint.ro/en-ro/careers/open-roles"
+  ],
+  "ad_link_regex": "^https://[^/]+/en\\-ro/careers/open\\-roles/[^/?#]+(?:\\?.*)?$",
+  "pagination": null,
+  "render": false,
+  "expected_min": 31,
+  "max_pages": 1,
+  "budget": 19,
+  "learned": "2026-12-05",
+  "source": "learned"
+}

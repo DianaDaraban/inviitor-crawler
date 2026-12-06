@@ -1,0 +1,20 @@
+{
+  "careers_urls": [
+    "https://cariere.kaufland.ro",
+    "https://cariere.kaufland.ro/",
+    "https://cariere.kaufland.ro/cauta-joburi",
+    "https://cariere.kaufland.ro/cauta-joburi?filter=%7B%22employment_area%22%3A%5B%22rcm_activityfield_Romania_Logistic%22%5D%7D&amp%3Bmidpoint_name=",
+    "https://cariere.kaufland.ro/cauta-joburi?page=1&amp%3Bfilter=%7B%22contract_type%22%3A%5B%5D%2C%22employment_area%22%3A%5B%22rcm_activityfield_Romania_Vnzri%22%5D%2C%22entry_level%22%3A%5B%5D%7D&amp%3Bwith_event=true&amp%3Bhash="
+  ],
+  "ad_link_regex": "^https://[^/]+/inceputul\\-carierei/[^/?#]+(?:\\?.*)?$",
+  "pagination": {
+    "kind": "query",
+    "param": "page"
+  },
+  "render": false,
+  "expected_min": 5,
+  "max_pages": 25,
+  "budget": 67,
+  "learned": "2026-12-05",
+  "source": "learned"
+}

@@ -1,0 +1,12 @@
+{
+  "run": 5,
+  "finished": false,
+  "failed": false,
+  "reason": "time budget used",
+  "firms_total": 488297,
+  "firms_checked": 64538,
+  "firms_with_site": 9659,
+  "firms_jobs_done": 9571,
+  "job_lines": 1701,
+  "seconds": 19560
+}

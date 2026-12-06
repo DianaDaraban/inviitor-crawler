@@ -1,0 +1,13 @@
+{
+  "careers_urls": [
+    "https://www.sartorom.ro/cariere"
+  ],
+  "ad_link_regex": "^https://[^/]+/cariere/[^/?#]+(?:\\?.*)?$",
+  "pagination": null,
+  "render": false,
+  "expected_min": 6,
+  "max_pages": 1,
+  "budget": 19,
+  "learned": "2026-12-06",
+  "source": "learned"
+}

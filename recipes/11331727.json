@@ -1,0 +1,24 @@
+{
+  "careers_urls": [
+    "https://www.tiriacauto.ro/cariere",
+    "https://www.tiriacauto.ro/cariere/achizitor-auto-rulate-bucuresti",
+    "https://www.tiriacauto.ro/cariere/consilier-vanzari-auto-noi-pitesti",
+    "https://www.tiriacauto.ro/cariere/consultant-tehnictehnician-diagnoza-ploiesti",
+    "https://www.tiriacauto.ro/cariere/electrician-auto-bucuresti-ford-land-rover-hyundai",
+    "https://www.tiriacauto.ro/cariere/electrician-auto-locatia-oradea",
+    "https://www.tiriacauto.ro/cariere/mecanic-auto-locatia-bucuresti",
+    "https://www.tiriacauto.ro/cariere/mecanic-auto-locatia-oradea",
+    "https://www.tiriacauto.ro/cariere/specialist-derulare-comenzi-locatie-bucuresti",
+    "https://www.tiriacauto.ro/cariere/specialist-devize-locatia-bucuresti",
+    "https://www.tiriacauto.ro/cariere/tinichigiu-auto-locatia-constanta",
+    "https://www.tiriacauto.ro/cariere/tinichigiu-auto-locatia-oradea"
+  ],
+  "ad_link_regex": "^https://[^/]+/cariere/[^/?#]+(?:\\?.*)?$",
+  "pagination": null,
+  "render": false,
+  "expected_min": 11,
+  "max_pages": 1,
+  "budget": 19,
+  "learned": "2026-12-05",
+  "source": "learned"
+}

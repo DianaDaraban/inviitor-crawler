@@ -1,0 +1,22 @@
+{
+  "careers_urls": [
+    "https://henkel.ro/cariere",
+    "https://henkel.ro/cariere/de-ce-henkel",
+    "https://henkel.ro/cariere/gasiti-va-locul-de-munca-aplicati",
+    "https://henkel.ro/cariere/gasiti-va-locul-de-munca-aplicati?pageID=",
+    "https://henkel.ro/cariere/intrebari-frecvente-despre-cariere",
+    "https://henkel.ro/cariere/procesul-de-aplicare",
+    "https://henkel.ro/cariere/viata-la-henkel",
+    "https://www.henkel.ro/cariere/de-ce-henkel",
+    "https://www.henkel.ro/cariere/gasiti-va-locul-de-munca-aplicati",
+    "https://www.henkel.ro/cariere/procesul-de-aplicare"
+  ],
+  "ad_link_regex": "^https://[^/]+/cariere/[^/?#]+(?:\\?.*)?$",
+  "pagination": null,
+  "render": false,
+  "expected_min": 10,
+  "max_pages": 1,
+  "budget": 19,
+  "learned": "2026-12-05",
+  "source": "learned"
+}

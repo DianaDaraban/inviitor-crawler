@@ -1,0 +1,1544 @@
+{
+  "firms_done": 0,
+  "firms_with_jobs": 0,
+  "jobs_total": 0,
+  "dead_links": 0,
+  "by_method": {},
+  "flags": {},
+  "requests": 0,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 0,
+    "retries": 0,
+    "cache_hits": 0,
+    "not_modified": 0,
+    "blocked": 0,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 159,
+  "firms_with_jobs": 49,
+  "jobs_total": 289,
+  "dead_links": 4,
+  "by_method": {
+    "none": 110,
+    "anofm": 38,
+    "recipe": 5,
+    "listing": 5,
+    "workday": 1
+  },
+  "flags": {
+    "recipe_learned": 5,
+    "checks_capped": 1,
+    "truncated": 1
+  },
+  "requests": 810,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 1203,
+    "retries": 16,
+    "cache_hits": 84,
+    "not_modified": 0,
+    "blocked": 6,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 511,
+  "firms_with_jobs": 113,
+  "jobs_total": 585,
+  "dead_links": 4,
+  "by_method": {
+    "none": 397,
+    "anofm": 94,
+    "recipe": 7,
+    "listing": 10,
+    "workday": 1,
+    "jsonld": 1,
+    "personio": 1
+  },
+  "flags": {
+    "recipe_learned": 7,
+    "checks_capped": 1,
+    "truncated": 1
+  },
+  "requests": 1937,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 1922,
+    "retries": 10,
+    "cache_hits": 37,
+    "not_modified": 0,
+    "blocked": 11,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 3502,
+  "firms_with_jobs": 387,
+  "jobs_total": 1335,
+  "dead_links": 8,
+  "by_method": {
+    "none": 3113,
+    "anofm": 339,
+    "recipe": 20,
+    "listing": 23,
+    "workday": 1,
+    "jsonld": 4,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 20,
+    "checks_capped": 2,
+    "truncated": 2,
+    "hard_timeout": 4
+  },
+  "requests": 10148,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 1536,
+    "retries": 24,
+    "cache_hits": 56,
+    "not_modified": 0,
+    "blocked": 1,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 3786,
+  "firms_with_jobs": 407,
+  "jobs_total": 1382,
+  "dead_links": 8,
+  "by_method": {
+    "none": 3377,
+    "anofm": 356,
+    "recipe": 22,
+    "listing": 24,
+    "workday": 1,
+    "jsonld": 4,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 22,
+    "checks_capped": 2,
+    "truncated": 2,
+    "hard_timeout": 4
+  },
+  "requests": 10932,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 1304,
+    "retries": 10,
+    "cache_hits": 87,
+    "not_modified": 0,
+    "blocked": 1,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 4073,
+  "firms_with_jobs": 427,
+  "jobs_total": 1422,
+  "dead_links": 8,
+  "by_method": {
+    "none": 3644,
+    "anofm": 374,
+    "recipe": 23,
+    "listing": 24,
+    "workday": 1,
+    "jsonld": 5,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 23,
+    "checks_capped": 2,
+    "truncated": 2,
+    "hard_timeout": 4
+  },
+  "requests": 11701,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 1339,
+    "retries": 12,
+    "cache_hits": 47,
+    "not_modified": 0,
+    "blocked": 3,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 4384,
+  "firms_with_jobs": 440,
+  "jobs_total": 1450,
+  "dead_links": 8,
+  "by_method": {
+    "none": 3942,
+    "anofm": 387,
+    "recipe": 23,
+    "listing": 24,
+    "workday": 1,
+    "jsonld": 5,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 23,
+    "checks_capped": 2,
+    "truncated": 2,
+    "hard_timeout": 4
+  },
+  "requests": 12531,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 1445,
+    "retries": 12,
+    "cache_hits": 42,
+    "not_modified": 0,
+    "blocked": 2,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 4510,
+  "firms_with_jobs": 445,
+  "jobs_total": 1460,
+  "dead_links": 8,
+  "by_method": {
+    "none": 4063,
+    "anofm": 392,
+    "recipe": 23,
+    "listing": 24,
+    "workday": 1,
+    "jsonld": 5,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 23,
+    "checks_capped": 2,
+    "truncated": 2,
+    "hard_timeout": 4
+  },
+  "requests": 12842,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 565,
+    "retries": 2,
+    "cache_hits": 13,
+    "not_modified": 0,
+    "blocked": 0,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 4548,
+  "firms_with_jobs": 445,
+  "jobs_total": 1460,
+  "dead_links": 8,
+  "by_method": {
+    "none": 4101,
+    "anofm": 392,
+    "recipe": 23,
+    "listing": 24,
+    "workday": 1,
+    "jsonld": 5,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 23,
+    "checks_capped": 2,
+    "truncated": 2,
+    "hard_timeout": 4
+  },
+  "requests": 12934,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 160,
+    "retries": 0,
+    "cache_hits": 9,
+    "not_modified": 0,
+    "blocked": 0,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 4548,
+  "firms_with_jobs": 445,
+  "jobs_total": 1460,
+  "dead_links": 8,
+  "by_method": {
+    "none": 4101,
+    "anofm": 392,
+    "recipe": 23,
+    "listing": 24,
+    "workday": 1,
+    "jsonld": 5,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 23,
+    "checks_capped": 2,
+    "truncated": 2,
+    "hard_timeout": 4
+  },
+  "requests": 12934,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 0,
+    "retries": 0,
+    "cache_hits": 0,
+    "not_modified": 0,
+    "blocked": 0,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 4611,
+  "firms_with_jobs": 446,
+  "jobs_total": 1462,
+  "dead_links": 8,
+  "by_method": {
+    "none": 4163,
+    "anofm": 393,
+    "recipe": 23,
+    "listing": 24,
+    "workday": 1,
+    "jsonld": 5,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 23,
+    "checks_capped": 2,
+    "truncated": 2,
+    "hard_timeout": 4
+  },
+  "requests": 13090,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 290,
+    "retries": 2,
+    "cache_hits": 1,
+    "not_modified": 0,
+    "blocked": 0,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 4653,
+  "firms_with_jobs": 447,
+  "jobs_total": 1463,
+  "dead_links": 8,
+  "by_method": {
+    "none": 4204,
+    "anofm": 394,
+    "recipe": 23,
+    "listing": 24,
+    "workday": 1,
+    "jsonld": 5,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 23,
+    "checks_capped": 2,
+    "truncated": 2,
+    "hard_timeout": 4
+  },
+  "requests": 13194,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 188,
+    "retries": 0,
+    "cache_hits": 3,
+    "not_modified": 0,
+    "blocked": 0,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 4786,
+  "firms_with_jobs": 451,
+  "jobs_total": 1467,
+  "dead_links": 8,
+  "by_method": {
+    "none": 4333,
+    "anofm": 396,
+    "recipe": 23,
+    "listing": 26,
+    "workday": 1,
+    "jsonld": 5,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 23,
+    "checks_capped": 2,
+    "truncated": 2,
+    "hard_timeout": 4
+  },
+  "requests": 13556,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 640,
+    "retries": 4,
+    "cache_hits": 4,
+    "not_modified": 0,
+    "blocked": 0,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 4959,
+  "firms_with_jobs": 455,
+  "jobs_total": 1475,
+  "dead_links": 8,
+  "by_method": {
+    "none": 4501,
+    "anofm": 400,
+    "recipe": 23,
+    "listing": 26,
+    "workday": 1,
+    "jsonld": 6,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 23,
+    "checks_capped": 2,
+    "truncated": 2,
+    "hard_timeout": 4
+  },
+  "requests": 13977,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 756,
+    "retries": 2,
+    "cache_hits": 28,
+    "not_modified": 0,
+    "blocked": 1,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 5078,
+  "firms_with_jobs": 458,
+  "jobs_total": 1478,
+  "dead_links": 8,
+  "by_method": {
+    "none": 4617,
+    "anofm": 403,
+    "recipe": 23,
+    "listing": 26,
+    "workday": 1,
+    "jsonld": 6,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 23,
+    "checks_capped": 2,
+    "truncated": 2,
+    "hard_timeout": 4
+  },
+  "requests": 14271,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 521,
+    "retries": 2,
+    "cache_hits": 16,
+    "not_modified": 0,
+    "blocked": 1,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 5229,
+  "firms_with_jobs": 461,
+  "jobs_total": 1481,
+  "dead_links": 8,
+  "by_method": {
+    "none": 4765,
+    "anofm": 405,
+    "recipe": 23,
+    "listing": 26,
+    "workday": 1,
+    "jsonld": 7,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 23,
+    "checks_capped": 2,
+    "truncated": 2,
+    "hard_timeout": 4
+  },
+  "requests": 14682,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 716,
+    "retries": 4,
+    "cache_hits": 16,
+    "not_modified": 0,
+    "blocked": 2,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 5473,
+  "firms_with_jobs": 469,
+  "jobs_total": 1500,
+  "dead_links": 8,
+  "by_method": {
+    "none": 5001,
+    "anofm": 412,
+    "recipe": 24,
+    "listing": 26,
+    "workday": 1,
+    "jsonld": 7,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 24,
+    "checks_capped": 2,
+    "truncated": 2,
+    "hard_timeout": 4
+  },
+  "requests": 15328,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 1113,
+    "retries": 4,
+    "cache_hits": 52,
+    "not_modified": 0,
+    "blocked": 0,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 5706,
+  "firms_with_jobs": 475,
+  "jobs_total": 1529,
+  "dead_links": 8,
+  "by_method": {
+    "none": 5228,
+    "anofm": 417,
+    "recipe": 25,
+    "listing": 26,
+    "workday": 1,
+    "jsonld": 7,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 25,
+    "checks_capped": 2,
+    "truncated": 2,
+    "hard_timeout": 4
+  },
+  "requests": 15922,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 1056,
+    "retries": 10,
+    "cache_hits": 40,
+    "not_modified": 0,
+    "blocked": 4,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 5827,
+  "firms_with_jobs": 476,
+  "jobs_total": 1530,
+  "dead_links": 8,
+  "by_method": {
+    "none": 5348,
+    "anofm": 418,
+    "recipe": 25,
+    "listing": 26,
+    "workday": 1,
+    "jsonld": 7,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 25,
+    "checks_capped": 2,
+    "truncated": 2,
+    "hard_timeout": 4
+  },
+  "requests": 16236,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 554,
+    "retries": 11,
+    "cache_hits": 22,
+    "not_modified": 0,
+    "blocked": 2,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 5957,
+  "firms_with_jobs": 482,
+  "jobs_total": 1551,
+  "dead_links": 8,
+  "by_method": {
+    "none": 5472,
+    "anofm": 423,
+    "recipe": 26,
+    "listing": 26,
+    "workday": 1,
+    "jsonld": 7,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 26,
+    "checks_capped": 2,
+    "truncated": 3,
+    "hard_timeout": 4
+  },
+  "requests": 16562,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 592,
+    "retries": 9,
+    "cache_hits": 17,
+    "not_modified": 0,
+    "blocked": 0,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 6134,
+  "firms_with_jobs": 494,
+  "jobs_total": 1579,
+  "dead_links": 9,
+  "by_method": {
+    "none": 5637,
+    "anofm": 433,
+    "recipe": 27,
+    "listing": 27,
+    "workday": 1,
+    "jsonld": 7,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 27,
+    "checks_capped": 2,
+    "truncated": 3,
+    "hard_timeout": 4
+  },
+  "requests": 17041,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 795,
+    "retries": 5,
+    "cache_hits": 52,
+    "not_modified": 0,
+    "blocked": 1,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 6324,
+  "firms_with_jobs": 498,
+  "jobs_total": 1589,
+  "dead_links": 9,
+  "by_method": {
+    "none": 5823,
+    "anofm": 436,
+    "recipe": 27,
+    "listing": 27,
+    "workday": 1,
+    "jsonld": 8,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 27,
+    "checks_capped": 2,
+    "truncated": 3,
+    "hard_timeout": 4
+  },
+  "requests": 17517,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 822,
+    "retries": 4,
+    "cache_hits": 43,
+    "not_modified": 0,
+    "blocked": 3,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 6527,
+  "firms_with_jobs": 503,
+  "jobs_total": 1596,
+  "dead_links": 9,
+  "by_method": {
+    "none": 6021,
+    "anofm": 440,
+    "recipe": 27,
+    "listing": 28,
+    "workday": 1,
+    "jsonld": 8,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 27,
+    "checks_capped": 2,
+    "truncated": 3,
+    "hard_timeout": 7
+  },
+  "requests": 18047,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 928,
+    "retries": 8,
+    "cache_hits": 32,
+    "not_modified": 0,
+    "blocked": 1,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 6789,
+  "firms_with_jobs": 508,
+  "jobs_total": 1601,
+  "dead_links": 9,
+  "by_method": {
+    "none": 6278,
+    "anofm": 445,
+    "recipe": 27,
+    "listing": 28,
+    "workday": 1,
+    "jsonld": 8,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 27,
+    "checks_capped": 2,
+    "truncated": 3,
+    "hard_timeout": 7
+  },
+  "requests": 18705,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 1138,
+    "retries": 2,
+    "cache_hits": 52,
+    "not_modified": 0,
+    "blocked": 0,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 6996,
+  "firms_with_jobs": 515,
+  "jobs_total": 1614,
+  "dead_links": 9,
+  "by_method": {
+    "none": 6478,
+    "anofm": 451,
+    "recipe": 27,
+    "listing": 28,
+    "workday": 1,
+    "jsonld": 9,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 27,
+    "checks_capped": 2,
+    "truncated": 3,
+    "hard_timeout": 7
+  },
+  "requests": 19279,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 934,
+    "retries": 2,
+    "cache_hits": 60,
+    "not_modified": 0,
+    "blocked": 13,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 7198,
+  "firms_with_jobs": 519,
+  "jobs_total": 1620,
+  "dead_links": 9,
+  "by_method": {
+    "none": 6676,
+    "anofm": 455,
+    "recipe": 27,
+    "listing": 28,
+    "workday": 1,
+    "jsonld": 9,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 27,
+    "checks_capped": 2,
+    "truncated": 3,
+    "hard_timeout": 7
+  },
+  "requests": 19808,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 881,
+    "retries": 9,
+    "cache_hits": 72,
+    "not_modified": 0,
+    "blocked": 0,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 7340,
+  "firms_with_jobs": 521,
+  "jobs_total": 1622,
+  "dead_links": 9,
+  "by_method": {
+    "none": 6816,
+    "anofm": 457,
+    "recipe": 27,
+    "listing": 28,
+    "workday": 1,
+    "jsonld": 9,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 27,
+    "checks_capped": 2,
+    "truncated": 3,
+    "hard_timeout": 7
+  },
+  "requests": 20188,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 646,
+    "retries": 6,
+    "cache_hits": 31,
+    "not_modified": 0,
+    "blocked": 1,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 7470,
+  "firms_with_jobs": 524,
+  "jobs_total": 1629,
+  "dead_links": 9,
+  "by_method": {
+    "none": 6943,
+    "anofm": 459,
+    "recipe": 28,
+    "listing": 28,
+    "workday": 1,
+    "jsonld": 9,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 28,
+    "checks_capped": 2,
+    "truncated": 3,
+    "hard_timeout": 7
+  },
+  "requests": 20536,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 607,
+    "retries": 9,
+    "cache_hits": 30,
+    "not_modified": 0,
+    "blocked": 0,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 7526,
+  "firms_with_jobs": 525,
+  "jobs_total": 1630,
+  "dead_links": 9,
+  "by_method": {
+    "none": 6998,
+    "anofm": 460,
+    "recipe": 28,
+    "listing": 28,
+    "workday": 1,
+    "jsonld": 9,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 28,
+    "checks_capped": 2,
+    "truncated": 3,
+    "hard_timeout": 7
+  },
+  "requests": 20673,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 254,
+    "retries": 0,
+    "cache_hits": 2,
+    "not_modified": 0,
+    "blocked": 0,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 7623,
+  "firms_with_jobs": 525,
+  "jobs_total": 1630,
+  "dead_links": 9,
+  "by_method": {
+    "none": 7095,
+    "anofm": 460,
+    "recipe": 28,
+    "listing": 28,
+    "workday": 1,
+    "jsonld": 9,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 28,
+    "checks_capped": 2,
+    "truncated": 3,
+    "hard_timeout": 7
+  },
+  "requests": 20910,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 392,
+    "retries": 2,
+    "cache_hits": 37,
+    "not_modified": 0,
+    "blocked": 0,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 7732,
+  "firms_with_jobs": 529,
+  "jobs_total": 1638,
+  "dead_links": 9,
+  "by_method": {
+    "none": 7200,
+    "anofm": 464,
+    "recipe": 28,
+    "listing": 28,
+    "workday": 1,
+    "jsonld": 9,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 28,
+    "checks_capped": 2,
+    "truncated": 3,
+    "hard_timeout": 7
+  },
+  "requests": 21193,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 483,
+    "retries": 0,
+    "cache_hits": 22,
+    "not_modified": 0,
+    "blocked": 0,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 7822,
+  "firms_with_jobs": 531,
+  "jobs_total": 1642,
+  "dead_links": 9,
+  "by_method": {
+    "none": 7288,
+    "anofm": 466,
+    "recipe": 28,
+    "listing": 28,
+    "workday": 1,
+    "jsonld": 9,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 28,
+    "checks_capped": 2,
+    "truncated": 3,
+    "hard_timeout": 7
+  },
+  "requests": 21415,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 400,
+    "retries": 4,
+    "cache_hits": 17,
+    "not_modified": 0,
+    "blocked": 0,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 7967,
+  "firms_with_jobs": 537,
+  "jobs_total": 1651,
+  "dead_links": 9,
+  "by_method": {
+    "none": 7427,
+    "anofm": 469,
+    "recipe": 28,
+    "listing": 30,
+    "workday": 1,
+    "jsonld": 10,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 28,
+    "checks_capped": 2,
+    "truncated": 3,
+    "hard_timeout": 7
+  },
+  "requests": 21782,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 638,
+    "retries": 7,
+    "cache_hits": 35,
+    "not_modified": 0,
+    "blocked": 1,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 8132,
+  "firms_with_jobs": 539,
+  "jobs_total": 1654,
+  "dead_links": 9,
+  "by_method": {
+    "none": 7590,
+    "anofm": 471,
+    "recipe": 28,
+    "listing": 30,
+    "workday": 1,
+    "jsonld": 10,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 28,
+    "checks_capped": 2,
+    "truncated": 3,
+    "hard_timeout": 7
+  },
+  "requests": 22188,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 722,
+    "retries": 0,
+    "cache_hits": 27,
+    "not_modified": 0,
+    "blocked": 0,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 8248,
+  "firms_with_jobs": 541,
+  "jobs_total": 1656,
+  "dead_links": 9,
+  "by_method": {
+    "none": 7704,
+    "anofm": 473,
+    "recipe": 28,
+    "listing": 30,
+    "workday": 1,
+    "jsonld": 10,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 28,
+    "checks_capped": 2,
+    "truncated": 3,
+    "hard_timeout": 7
+  },
+  "requests": 22476,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 486,
+    "retries": 2,
+    "cache_hits": 33,
+    "not_modified": 0,
+    "blocked": 0,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 8385,
+  "firms_with_jobs": 544,
+  "jobs_total": 1664,
+  "dead_links": 9,
+  "by_method": {
+    "none": 7838,
+    "anofm": 474,
+    "recipe": 28,
+    "listing": 32,
+    "workday": 1,
+    "jsonld": 10,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 28,
+    "checks_capped": 2,
+    "truncated": 3,
+    "hard_timeout": 7
+  },
+  "requests": 22901,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 701,
+    "retries": 1,
+    "cache_hits": 15,
+    "not_modified": 0,
+    "blocked": 1,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 8462,
+  "firms_with_jobs": 544,
+  "jobs_total": 1664,
+  "dead_links": 9,
+  "by_method": {
+    "none": 7915,
+    "anofm": 474,
+    "recipe": 28,
+    "listing": 32,
+    "workday": 1,
+    "jsonld": 10,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 28,
+    "checks_capped": 2,
+    "truncated": 3,
+    "hard_timeout": 7
+  },
+  "requests": 23085,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 324,
+    "retries": 0,
+    "cache_hits": 16,
+    "not_modified": 0,
+    "blocked": 1,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 8530,
+  "firms_with_jobs": 546,
+  "jobs_total": 1666,
+  "dead_links": 9,
+  "by_method": {
+    "none": 7981,
+    "anofm": 476,
+    "recipe": 28,
+    "listing": 32,
+    "workday": 1,
+    "jsonld": 10,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 28,
+    "checks_capped": 2,
+    "truncated": 3,
+    "hard_timeout": 7
+  },
+  "requests": 23267,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 300,
+    "retries": 2,
+    "cache_hits": 19,
+    "not_modified": 0,
+    "blocked": 0,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 8638,
+  "firms_with_jobs": 549,
+  "jobs_total": 1670,
+  "dead_links": 9,
+  "by_method": {
+    "none": 8086,
+    "anofm": 479,
+    "recipe": 28,
+    "listing": 32,
+    "workday": 1,
+    "jsonld": 10,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 28,
+    "checks_capped": 2,
+    "truncated": 3,
+    "hard_timeout": 7
+  },
+  "requests": 23559,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 498,
+    "retries": 0,
+    "cache_hits": 14,
+    "not_modified": 0,
+    "blocked": 3,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 8756,
+  "firms_with_jobs": 551,
+  "jobs_total": 1673,
+  "dead_links": 9,
+  "by_method": {
+    "none": 8202,
+    "anofm": 481,
+    "recipe": 28,
+    "listing": 32,
+    "workday": 1,
+    "jsonld": 10,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 28,
+    "checks_capped": 2,
+    "truncated": 3,
+    "hard_timeout": 7
+  },
+  "requests": 23850,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 507,
+    "retries": 2,
+    "cache_hits": 29,
+    "not_modified": 0,
+    "blocked": 0,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 8865,
+  "firms_with_jobs": 553,
+  "jobs_total": 1675,
+  "dead_links": 9,
+  "by_method": {
+    "none": 8309,
+    "anofm": 482,
+    "recipe": 28,
+    "listing": 33,
+    "workday": 1,
+    "jsonld": 10,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 28,
+    "checks_capped": 2,
+    "truncated": 3,
+    "hard_timeout": 7
+  },
+  "requests": 24126,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 466,
+    "retries": 8,
+    "cache_hits": 37,
+    "not_modified": 0,
+    "blocked": 0,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 8991,
+  "firms_with_jobs": 555,
+  "jobs_total": 1680,
+  "dead_links": 9,
+  "by_method": {
+    "none": 8433,
+    "anofm": 484,
+    "recipe": 28,
+    "listing": 33,
+    "workday": 1,
+    "jsonld": 10,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 28,
+    "checks_capped": 2,
+    "truncated": 3,
+    "hard_timeout": 7
+  },
+  "requests": 24481,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 563,
+    "retries": 5,
+    "cache_hits": 58,
+    "not_modified": 0,
+    "blocked": 0,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 9129,
+  "firms_with_jobs": 558,
+  "jobs_total": 1683,
+  "dead_links": 9,
+  "by_method": {
+    "none": 8568,
+    "anofm": 487,
+    "recipe": 28,
+    "listing": 33,
+    "workday": 1,
+    "jsonld": 10,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 28,
+    "checks_capped": 2,
+    "truncated": 3,
+    "hard_timeout": 7
+  },
+  "requests": 24826,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 592,
+    "retries": 3,
+    "cache_hits": 36,
+    "not_modified": 0,
+    "blocked": 0,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 9306,
+  "firms_with_jobs": 563,
+  "jobs_total": 1690,
+  "dead_links": 9,
+  "by_method": {
+    "none": 8740,
+    "anofm": 491,
+    "recipe": 28,
+    "listing": 33,
+    "workday": 2,
+    "jsonld": 10,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 28,
+    "checks_capped": 2,
+    "truncated": 3,
+    "hard_timeout": 7
+  },
+  "requests": 25284,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 827,
+    "retries": 5,
+    "cache_hits": 11,
+    "not_modified": 0,
+    "blocked": 0,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 9450,
+  "firms_with_jobs": 564,
+  "jobs_total": 1696,
+  "dead_links": 9,
+  "by_method": {
+    "none": 8883,
+    "anofm": 492,
+    "recipe": 28,
+    "listing": 33,
+    "workday": 2,
+    "jsonld": 10,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 28,
+    "checks_capped": 2,
+    "truncated": 3,
+    "hard_timeout": 7
+  },
+  "requests": 25628,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 588,
+    "retries": 2,
+    "cache_hits": 39,
+    "not_modified": 0,
+    "blocked": 0,
+    "circuit_open": 0
+  }
+}
+{
+  "firms_done": 9571,
+  "firms_with_jobs": 565,
+  "jobs_total": 1701,
+  "dead_links": 9,
+  "by_method": {
+    "none": 9003,
+    "anofm": 493,
+    "recipe": 28,
+    "listing": 33,
+    "workday": 2,
+    "jsonld": 10,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 28,
+    "checks_capped": 2,
+    "truncated": 3,
+    "hard_timeout": 7
+  },
+  "requests": 25931,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true,
+  "net": {
+    "requests": 507,
+    "retries": 3,
+    "cache_hits": 41,
+    "not_modified": 0,
+    "blocked": 0,
+    "circuit_open": 0
+  }
+}

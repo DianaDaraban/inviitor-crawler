@@ -1,0 +1,414 @@
+{
+  "time": {
+    "firms": 9571,
+    "seconds_total": 103061.0,
+    "requests_total": 25931,
+    "renders_total": 0,
+    "slowest_10pct_share": 0.3,
+    "by_method": {
+      "none": {
+        "firms": 9003,
+        "seconds": 94037.9,
+        "requests": 23744,
+        "renders": 0,
+        "jobs": 0
+      },
+      "anofm": {
+        "firms": 493,
+        "seconds": 5033.5,
+        "requests": 1355,
+        "renders": 0,
+        "jobs": 1187
+      },
+      "recipe": {
+        "firms": 28,
+        "seconds": 2033.8,
+        "requests": 359,
+        "renders": 0,
+        "jobs": 348
+      },
+      "listing": {
+        "firms": 33,
+        "seconds": 1695.5,
+        "requests": 421,
+        "renders": 0,
+        "jobs": 134
+      },
+      "jsonld": {
+        "firms": 10,
+        "seconds": 144.4,
+        "requests": 37,
+        "renders": 0,
+        "jobs": 10
+      },
+      "ats": {
+        "firms": 4,
+        "seconds": 115.9,
+        "requests": 15,
+        "renders": 0,
+        "jobs": 22
+      }
+    },
+    "slowest": [
+      {
+        "cif": "36229235",
+        "company": "INAMSTRO SRL",
+        "method": "none",
+        "seconds": 300,
+        "requests": 0,
+        "flags": [
+          "hard_timeout"
+        ]
+      },
+      {
+        "cif": "14989507",
+        "company": "INTECO HOLDING SRL",
+        "method": "none",
+        "seconds": 300,
+        "requests": 0,
+        "flags": [
+          "hard_timeout"
+        ]
+      },
+      {
+        "cif": "06466990",
+        "company": "GEGI SRL",
+        "method": "none",
+        "seconds": 300,
+        "requests": 0,
+        "flags": [
+          "hard_timeout"
+        ]
+      },
+      {
+        "cif": "23630951",
+        "company": "TOPANEL PRODUCTION PANELS SA",
+        "method": "none",
+        "seconds": 300,
+        "requests": 0,
+        "flags": [
+          "hard_timeout"
+        ]
+      },
+      {
+        "cif": "35878501",
+        "company": "LIGNUM FOREST S.R.L.",
+        "method": "none",
+        "seconds": 300,
+        "requests": 0,
+        "flags": [
+          "hard_timeout"
+        ]
+      },
+      {
+        "cif": "26348298",
+        "company": "EUROBETA COLORS SRL",
+        "method": "none",
+        "seconds": 300,
+        "requests": 0,
+        "flags": [
+          "hard_timeout"
+        ]
+      },
+      {
+        "cif": "09837103",
+        "company": "RULEXIM SRL",
+        "method": "none",
+        "seconds": 300,
+        "requests": 0,
+        "flags": [
+          "hard_timeout"
+        ]
+      },
+      {
+        "cif": "46225958",
+        "company": "TODAY WORKFORCE S.R.L.",
+        "method": "recipe",
+        "seconds": 297.31,
+        "requests": 39,
+        "flags": [
+          "checks_capped",
+          "recipe_learned"
+        ]
+      },
+      {
+        "cif": "18107744",
+        "company": "JYSK ROMÂNIA SRL",
+        "method": "recipe",
+        "seconds": 292.43,
+        "requests": 37,
+        "flags": [
+          "checks_capped",
+          "recipe_learned"
+        ]
+      },
+      {
+        "cif": "27150190",
+        "company": "BEARINGPOINT SRL",
+        "method": "recipe",
+        "seconds": 200.13,
+        "requests": 35,
+        "flags": [
+          "recipe_learned"
+        ]
+      },
+      {
+        "cif": "16070576",
+        "company": "SCANDIA FOOD SRL",
+        "method": "listing",
+        "seconds": 193.35,
+        "requests": 20,
+        "flags": [
+          "truncated"
+        ]
+      },
+      {
+        "cif": "10107633",
+        "company": "SALES CONSULTING SRL",
+        "method": "listing",
+        "seconds": 180.73,
+        "requests": 40,
+        "flags": [
+          "truncated"
+        ]
+      },
+      {
+        "cif": "19522633",
+        "company": "RANDSTAD DIGITAL ROMÂNIA S.R.L.",
+        "method": "listing",
+        "seconds": 164.02,
+        "requests": 40,
+        "flags": []
+      },
+      {
+        "cif": "23807000",
+        "company": "TARGULDECARIERE S.R.L.",
+        "method": "listing",
+        "seconds": 135.61,
+        "requests": 36,
+        "flags": []
+      },
+      {
+        "cif": "15744890",
+        "company": "HORUS CENTER SRL",
+        "method": "none",
+        "seconds": 131.99,
+        "requests": 7,
+        "flags": []
+      },
+      {
+        "cif": "06666777",
+        "company": "LIBERTATEA 2000 SRL",
+        "method": "none",
+        "seconds": 125.1,
+        "requests": 4,
+        "flags": [
+          "truncated"
+        ]
+      },
+      {
+        "cif": "18896397",
+        "company": "HOVAL SRL",
+        "method": "listing",
+        "seconds": 124.44,
+        "requests": 36,
+        "flags": []
+      },
+      {
+        "cif": "14090275",
+        "company": "ERBASU EDIL CONSTRUCT SA",
+        "method": "none",
+        "seconds": 123.94,
+        "requests": 35,
+        "flags": []
+      },
+      {
+        "cif": "00200947",
+        "company": "GRANDEMAR SA",
+        "method": "none",
+        "seconds": 123.19,
+        "requests": 12,
+        "flags": []
+      },
+      {
+        "cif": "15858534",
+        "company": "VON Consulting SRL",
+        "method": "none",
+        "seconds": 122.99,
+        "requests": 38,
+        "flags": []
+      }
+    ],
+    "flags": {
+      "recipe_learned": 28,
+      "hard_timeout": 7,
+      "truncated": 3,
+      "checks_capped": 2
+    },
+    "with_jobs": 565
+  },
+  "rejections": {
+    "raw_jobs": 1701,
+    "rejected": 27,
+    "reject_rate": 0.0159,
+    "by_reason": {
+      "LOW_CONFIDENCE": 19,
+      "NONJOB_TITLE": 7,
+      "JUNK_TITLE": 1
+    },
+    "worst_firms": [
+      {
+        "cif": "12177830",
+        "rejected": 7,
+        "reasons": {
+          "NONJOB_TITLE": 3,
+          "LOW_CONFIDENCE": 4
+        }
+      },
+      {
+        "cif": "35182126",
+        "rejected": 7,
+        "reasons": {
+          "NONJOB_TITLE": 3,
+          "LOW_CONFIDENCE": 4
+        }
+      },
+      {
+        "cif": "23807000",
+        "rejected": 5,
+        "reasons": {
+          "LOW_CONFIDENCE": 5
+        }
+      },
+      {
+        "cif": "14430652",
+        "rejected": 4,
+        "reasons": {
+          "NONJOB_TITLE": 1,
+          "LOW_CONFIDENCE": 2,
+          "JUNK_TITLE": 1
+        }
+      },
+      {
+        "cif": "18039704",
+        "rejected": 1,
+        "reasons": {
+          "LOW_CONFIDENCE": 1
+        }
+      },
+      {
+        "cif": "11530967",
+        "rejected": 1,
+        "reasons": {
+          "LOW_CONFIDENCE": 1
+        }
+      },
+      {
+        "cif": "38016756",
+        "rejected": 1,
+        "reasons": {
+          "LOW_CONFIDENCE": 1
+        }
+      },
+      {
+        "cif": "39543967",
+        "rejected": 1,
+        "reasons": {
+          "LOW_CONFIDENCE": 1
+        }
+      }
+    ]
+  },
+  "hosts_worst": [
+    {
+      "host": "rotin-industria.ro",
+      "requests": 5,
+      "errors": 3,
+      "seconds": 40.998
+    },
+    {
+      "host": "mediere.anofm.ro",
+      "requests": 122,
+      "errors": 1,
+      "seconds": 171.721
+    },
+    {
+      "host": "electromitserv.ro",
+      "requests": 3,
+      "errors": 0,
+      "seconds": 3.231
+    },
+    {
+      "host": "danys.ro",
+      "requests": 3,
+      "errors": 0,
+      "seconds": 3.483
+    },
+    {
+      "host": "mecanero.ro",
+      "requests": 4,
+      "errors": 0,
+      "seconds": 7.606
+    },
+    {
+      "host": "carfit.ro",
+      "requests": 3,
+      "errors": 0,
+      "seconds": 2.522
+    },
+    {
+      "host": "repmecanoserv.com",
+      "requests": 3,
+      "errors": 0,
+      "seconds": 2.604
+    },
+    {
+      "host": "topgarage.ro",
+      "requests": 3,
+      "errors": 0,
+      "seconds": 7.899
+    },
+    {
+      "host": "kronmotor.ro",
+      "requests": 3,
+      "errors": 0,
+      "seconds": 1.869
+    },
+    {
+      "host": "macomotors.ro",
+      "requests": 3,
+      "errors": 0,
+      "seconds": 11.703
+    },
+    {
+      "host": "selfservice.ro",
+      "requests": 3,
+      "errors": 0,
+      "seconds": 10.606
+    },
+    {
+      "host": "autohunter.ro",
+      "requests": 3,
+      "errors": 0,
+      "seconds": 2.3
+    },
+    {
+      "host": "carwoser.ro",
+      "requests": 4,
+      "errors": 0,
+      "seconds": 1.786
+    },
+    {
+      "host": "dormag.ro",
+      "requests": 3,
+      "errors": 0,
+      "seconds": 2.886
+    },
+    {
+      "host": "www.selfservice.ro",
+      "requests": 2,
+      "errors": 0,
+      "seconds": 3.088
+    }
+  ]
+}

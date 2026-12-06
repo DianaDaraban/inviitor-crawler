@@ -1,0 +1,13 @@
+{
+  "careers_urls": [
+    "https://takeandeat.ro/cariere"
+  ],
+  "ad_link_regex": "^https://[^/]+/cariere/[^/?#]+(?:\\?.*)?$",
+  "pagination": null,
+  "render": false,
+  "expected_min": 4,
+  "max_pages": 1,
+  "budget": 18,
+  "learned": "2026-12-05",
+  "source": "learned"
+}

@@ -1,0 +1,16 @@
+{
+  "careers_urls": [
+    "https://sostenia.ro/jobs"
+  ],
+  "ad_link_regex": "^https://[^/]+/jobs/[^/?#]*-\\d{3,}(?:\\?.*)?$",
+  "pagination": {
+    "kind": "path",
+    "segment": "page"
+  },
+  "render": false,
+  "expected_min": 6,
+  "max_pages": 25,
+  "budget": 67,
+  "learned": "2026-12-06",
+  "source": "learned"
+}

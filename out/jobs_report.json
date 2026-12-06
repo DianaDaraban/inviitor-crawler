@@ -1,0 +1,26 @@
+{
+  "firms_done": 9571,
+  "firms_with_jobs": 565,
+  "jobs_total": 1701,
+  "dead_links": 9,
+  "by_method": {
+    "none": 9003,
+    "anofm": 493,
+    "recipe": 28,
+    "listing": 33,
+    "workday": 2,
+    "jsonld": 10,
+    "personio": 1,
+    "lever": 1
+  },
+  "flags": {
+    "recipe_learned": 28,
+    "checks_capped": 2,
+    "truncated": 3,
+    "hard_timeout": 7
+  },
+  "requests": 25931,
+  "renders": 0,
+  "firms_left": 0,
+  "dry_run": true
+}
